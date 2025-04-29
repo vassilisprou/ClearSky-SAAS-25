@@ -39,8 +39,7 @@ class ReviewResponse(db.Model):
     responded_at = db.Column(db.DateTime, default=datetime.datetime.utcnow)
 
 # Create all tables on first request
-@app.before_first_request
-def create_tables():
+with app.app_context():
     db.create_all()
 
 # JWT token decorator

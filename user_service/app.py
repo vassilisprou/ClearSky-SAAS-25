@@ -35,9 +35,7 @@ class User(db.Model):
             "role": self.role
         }
 
-# Create all tables on first request
-@app.before_first_request
-def create_tables():
+with app.app_context():
     db.create_all()
 
 # JWT token decorator

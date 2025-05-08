@@ -48,15 +48,30 @@ with app.app_context():
 def token_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        token = request.headers.get('x-access-token')
-        if not token:
-            return jsonify({"message": "Token is missing!"}), 401
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({"message": "Token is missing or invalid!"}), 401
+        token = auth_header.split(" ")[1]
         try:
             data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=["HS256"])
-        except:
-            return jsonify({"message": "Token is invalid!"}), 401
-        return f(*args, **kwargs)
+            current_user = {"id": data["id"], "role": data["role"]}
+        except jwt.ExpiredSignatureError:
+            return jsonify({"message": "Token has expired!"}), 401
+        except jwt.InvalidTokenError:
+            return jsonify({"message": "Invalid token!"}), 401
+        return f(current_user, *args, **kwargs)
     return decorated
+
+# Roles required decorator
+def roles_required(*roles):
+    def decorator(f):
+        @wraps(f)
+        def decorated(current_user, *args, **kwargs):
+            if current_user["role"] not in roles:
+                return jsonify({"message": "You do not have permission to access this resource!"}), 403
+            return f(current_user, *args, **kwargs)
+        return decorated
+    return decorator
 
 # Utility: Parse Excel file
 def parse_excel(file):
@@ -78,92 +93,175 @@ def compute_statistics(df):
 # Endpoints
 @app.route('/grades/initial', methods=['POST'])
 @token_required
-def create_initial_grades():
+@roles_required("INSTRUCTOR")
+def create_initial_grades(current_user):
     if 'file' not in request.files or not request.form.get('course_code') or not request.form.get('instructor_id'):
         return jsonify({"message": "Missing required fields"}), 400
 
     file = request.files['file']
     course_code = request.form['course_code']
     instructor_id = request.form['instructor_id']
+    institution_id = request.form['institution_id']
+
+
+    required_headers = {'Αριθμός Μητρώου', 'Βαθμολογία'}
 
     try:
-        df = parse_excel(file)
-    except ValueError as e:
-        return jsonify({"message": str(e)}), 400
+        # preview first rows
+        preview = pd.read_excel(file, header=None, nrows=20)
+        header_row = None
+        for i, row in preview.iterrows():
+            vals = set(map(str, row.values))
+            if required_headers.issubset(vals):
+                header_row = i
+                break
+        if header_row is None:
+            return jsonify({"message": "Invalid Excel format. Missing Greek headers."}), 400
 
-    # Create GradeSheet
-    new_sheet = GradeSheet(course_code=course_code, instructor_id=instructor_id, is_final=False)
-    db.session.add(new_sheet)
+        # reset stream and read with correct header
+        file.stream.seek(0)
+        df = pd.read_excel(file, header=header_row)
+
+        missing = required_headers - set(df.columns)
+        if missing:
+            return jsonify({"message": f"Invalid Excel format. Missing headers: {list(missing)}"}), 400
+
+        codes = df['Αριθμός Μητρώου']
+        values = df['Βαθμολογία']
+
+    except Exception as e:
+        return jsonify({"message": f"Error processing Excel file: {e}"}), 400
+
+    # create sheet
+    sheet = GradeSheet(course_code=course_code, instructor_id=instructor_id, is_final=False)
+    db.session.add(sheet)
     db.session.commit()
 
-    # Create GradeEntries
-    entries = []
-    for _, row in df.iterrows():
-        entry = GradeEntry(sheet_id=new_sheet.id, student_code=row['student_code'], grade_value=row['grade_value'], remarks=row.get('remarks'))
-        entries.append(entry)
+    # create entries
+    entries = [
+        GradeEntry(sheet_id=sheet.id, student_code=str(c), grade_value=float(v))
+        for c, v in zip(codes, values)
+    ]
     db.session.bulk_save_objects(entries)
     db.session.commit()
 
-    # Compute and save statistics
-    stats = compute_statistics(df)
-    new_stats = GradeStatistics(sheet_id=new_sheet.id, avg=stats['avg'], median=stats['median'], distribution=stats['distribution'])
-    db.session.add(new_stats)
+    # compute & store stats
+    df_clean = df.rename(columns={
+        'Αριθμός Μητρώου': 'student_code',
+        'Βαθμολογία':     'grade_value'
+    })
+    stats = compute_statistics(df_clean)
+    gs = GradeStatistics(
+        sheet_id=sheet.id,
+        avg=stats['avg'],
+        median=stats['median'],
+        distribution=stats['distribution']
+    )
+    db.session.add(gs)
     db.session.commit()
 
-    return jsonify({"sheet_id": new_sheet.id, "entry_count": len(entries), "stats": stats}), 201
+    return jsonify({
+        "sheet_id":    sheet.id,
+        "entry_count": len(entries),
+        "stats":       stats
+    }), 201
+
 
 @app.route('/grades/final', methods=['POST'])
 @token_required
-def create_final_grades():
+@roles_required("INSTRUCTOR")
+def create_final_grades(current_user):
     if 'file' not in request.files or not request.form.get('course_code') or not request.form.get('instructor_id'):
         return jsonify({"message": "Missing required fields"}), 400
 
     file = request.files['file']
     course_code = request.form['course_code']
     instructor_id = request.form['instructor_id']
+    institution_id = request.form['institution_id']
+
+
+    required_headers = {'Αριθμός Μητρώου', 'Βαθμολογία'}
 
     try:
-        df = parse_excel(file)
-    except ValueError as e:
-        return jsonify({"message": str(e)}), 400
+        preview = pd.read_excel(file, header=None, nrows=20)
+        header_row = None
+        for i, row in preview.iterrows():
+            vals = set(map(str, row.values))
+            if required_headers.issubset(vals):
+                header_row = i
+                break
+        if header_row is None:
+            return jsonify({"message": "Invalid Excel format. Missing Greek headers."}), 400
 
-    # Check if a final sheet already exists
-    sheet = GradeSheet.query.filter_by(course_code=course_code, instructor_id=instructor_id, is_final=True).first()
+        file.stream.seek(0)
+        df = pd.read_excel(file, header=header_row)
+
+        missing = required_headers - set(df.columns)
+        if missing:
+            return jsonify({"message": f"Invalid Excel format. Missing headers: {list(missing)}"}), 400
+
+        codes  = df['Αριθμός Μητρώου']
+        values = df['Βαθμολογία']
+
+    except Exception as e:
+        return jsonify({"message": f"Error processing Excel file: {e}"}), 400
+
+    # find or create final sheet
+    sheet = GradeSheet.query.filter_by(
+        course_code=course_code, instructor_id=instructor_id, is_final=True
+    ).first()
     if sheet:
-        # Delete existing entries and stats
         GradeEntry.query.filter_by(sheet_id=sheet.id).delete()
         GradeStatistics.query.filter_by(sheet_id=sheet.id).delete()
     else:
-        # Create new GradeSheet
         sheet = GradeSheet(course_code=course_code, instructor_id=instructor_id, is_final=True)
         db.session.add(sheet)
         db.session.commit()
 
-    # Create GradeEntries
-    entries = []
-    for _, row in df.iterrows():
-        entry = GradeEntry(sheet_id=sheet.id, student_code=row['student_code'], grade_value=row['grade_value'], remarks=row.get('remarks'))
-        entries.append(entry)
+    # create entries
+    entries = [
+        GradeEntry(sheet_id=sheet.id, student_code=str(c), grade_value=float(v))
+        for c, v in zip(codes, values)
+    ]
     db.session.bulk_save_objects(entries)
     db.session.commit()
 
-    # Compute and save statistics
-    stats = compute_statistics(df)
-    new_stats = GradeStatistics(sheet_id=sheet.id, avg=stats['avg'], median=stats['median'], distribution=stats['distribution'])
-    db.session.add(new_stats)
+    # compute & store stats
+    df_clean = df.rename(columns={
+        'Αριθμός Μητρώου': 'student_code',
+        'Βαθμολογία':     'grade_value'
+    })
+    stats = compute_statistics(df_clean)
+    gs = GradeStatistics(
+        sheet_id=sheet.id,
+        avg=stats['avg'],
+        median=stats['median'],
+        distribution=stats['distribution']
+    )
+    db.session.add(gs)
     db.session.commit()
 
-    # Deduct 1 credit via credit_service
-    credit_service_url = "http://credit_service:8003/purchases/deduct"
-    response = requests.post(credit_service_url, json={"amount": 1})
-    if response.status_code != 200:
+    # Deduct 1 credit via institution_service
+    inst_base = os.getenv("INSTITUTION_SERVICE_URL", "http://localhost:8002")
+    deduct_url = f"{inst_base}/institutions/{institution_id}/balance/deduct"
+    resp = requests.post(
+        deduct_url,
+        json={"amount": 1},
+        headers={"Authorization": request.headers.get("Authorization")}
+    )
+    if resp.status_code != 200:
         return jsonify({"message": "Failed to deduct credit"}), 400
 
-    return jsonify({"sheet_id": sheet.id, "entry_count": len(entries), "stats": stats}), 201
+    return jsonify({
+        "sheet_id":    sheet.id,
+        "entry_count": len(entries),
+        "stats":       stats
+    }), 201
 
 @app.route('/grades/sheet/<sheet_id>', methods=['GET'])
 @token_required
-def get_sheet(sheet_id):
+@roles_required("INSTRUCTOR", "STUDENT")
+def get_sheet(current_user, sheet_id):
     sheet = GradeSheet.query.get(sheet_id)
     if not sheet:
         return jsonify({"message": "Sheet not found"}), 404
@@ -182,7 +280,8 @@ def get_sheet(sheet_id):
 
 @app.route('/grades/stats/<course_code>', methods=['GET'])
 @token_required
-def get_course_stats(course_code):
+@roles_required("INSTRUCTOR", "STUDENT", "INSTITUTION_REP")
+def get_course_stats(current_user, course_code):
     sheets = GradeSheet.query.filter_by(course_code=course_code, is_final=True).all()
     if not sheets:
         return jsonify({"message": "No final sheets found for this course"}), 404
@@ -207,4 +306,3 @@ def health_check():
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 8004))
     app.run(host="0.0.0.0", port=port)
-

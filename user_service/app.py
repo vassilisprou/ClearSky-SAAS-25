@@ -24,7 +24,7 @@ class User(db.Model):
     email = db.Column(db.String(120), nullable=False, unique=True)
     password = db.Column(db.String(128), nullable=False)
     student_code = db.Column(db.String(20), nullable=True)
-    role = db.Column(db.String(20), nullable=False, default="user")
+    role = db.Column(db.String(20), nullable=False, default="STUDENT")
 
     def to_dict(self):
         return {
@@ -42,35 +42,87 @@ with app.app_context():
 def token_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        token = request.headers.get('x-access-token')
-        if not token:
-            return jsonify({"message": "Token is missing!"}), 401
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({"message": "Token is missing or invalid!"}), 401
+        token = auth_header.split(" ")[1]
         try:
             data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=["HS256"])
             current_user = User.query.filter_by(id=data['id']).first()
-        except:
-            return jsonify({"message": "Token is invalid!"}), 401
+            if not current_user:
+                return jsonify({"message": "User not found!"}), 404
+        except jwt.ExpiredSignatureError:
+            return jsonify({"message": "Token has expired!"}), 401
+        except jwt.InvalidTokenError:
+            return jsonify({"message": "Invalid token!"}), 401
         return f(current_user, *args, **kwargs)
     return decorated
 
-# CRUD endpoints for User
-@app.route('/users', methods=['POST'])
-def create_user():
+# Roles required decorator
+def roles_required(*roles):
+    def decorator(f):
+        @wraps(f)
+        def decorated(current_user, *args, **kwargs):
+            if current_user.role not in roles:
+                return jsonify({"message": "You do not have permission to access this resource!"}), 403
+            return f(current_user, *args, **kwargs)
+        return decorated
+    return decorator
+
+# Auth endpoints
+@app.route('/register', methods=['POST'])
+def register():
     data = request.get_json()
+
+    # Check for duplicate username or email
+    if User.query.filter_by(username=data['username']).first():
+        return jsonify({"message": "Username already exists"}), 400
+    if User.query.filter_by(email=data['email']).first():
+        return jsonify({"message": "Email already exists"}), 400
+
+    # Create new user
     hashed_password = generate_password_hash(data['password'], method='sha256')
     new_user = User(
         username=data['username'],
         email=data['email'],
         password=hashed_password,
         student_code=data.get('student_code'),
-        role=data.get('role', 'user')
+        role=data.get('role', 'STUDENT')
     )
     db.session.add(new_user)
     db.session.commit()
-    return jsonify(new_user.to_dict()), 201
+
+    # Generate JWT token
+    token = jwt.encode(
+        {'id': new_user.id, 'role': new_user.role, 'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=2)},
+        app.config['SECRET_KEY'],
+        algorithm="HS256"
+    )
+    return jsonify({"token": token, "id": new_user.id}), 201
+
+@app.route('/login', methods=['POST'])
+def login():
+    data = request.get_json()
+    user = User.query.filter_by(username=data['username']).first()
+    if not user or not check_password_hash(user.password, data['password']):
+        return jsonify({"message": "Invalid username or password"}), 401
+    token = jwt.encode(
+        {'id': user.id, 'role': user.role, 'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=2)},
+        app.config['SECRET_KEY'],
+        algorithm="HS256"
+    )
+    return jsonify({"token": token}), 200
+
+# User endpoints
+@app.route('/users/me', methods=['GET'])
+@token_required
+@roles_required("STUDENT", "INSTRUCTOR", "INSTITUTION_REP")
+def get_me(current_user):
+    return jsonify(current_user.to_dict()), 200
 
 @app.route('/users/<id>', methods=['GET'])
 @token_required
+@roles_required("STUDENT", "INSTRUCTOR", "INSTITUTION_REP")
 def get_user(current_user, id):
     user = User.query.get(id)
     if not user:
@@ -80,6 +132,8 @@ def get_user(current_user, id):
 @app.route('/users/<id>', methods=['PUT'])
 @token_required
 def update_user(current_user, id):
+    if current_user.id != id:
+        return jsonify({"message": "You can only update your own account"}), 403
     user = User.query.get(id)
     if not user:
         return jsonify({"message": "User not found"}), 404
@@ -94,46 +148,14 @@ def update_user(current_user, id):
 @app.route('/users/<id>', methods=['DELETE'])
 @token_required
 def delete_user(current_user, id):
+    if current_user.id != id:
+        return jsonify({"message": "You can only delete your own account"}), 403
     user = User.query.get(id)
     if not user:
         return jsonify({"message": "User not found"}), 404
     db.session.delete(user)
     db.session.commit()
     return jsonify({"message": "User deleted"}), 200
-
-# Auth endpoints
-@app.route('/register', methods=['POST'])
-def register():
-    data = request.get_json()
-    hashed_password = generate_password_hash(data['password'], method='sha256')
-    new_user = User(
-        username=data['username'],
-        email=data['email'],
-        password=hashed_password,
-        student_code=data.get('student_code'),
-        role=data.get('role', 'user')
-    )
-    db.session.add(new_user)
-    db.session.commit()
-    token = jwt.encode(
-        {'id': new_user.id, 'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=2)},
-        app.config['SECRET_KEY'],
-        algorithm="HS256"
-    )
-    return jsonify({"token": token}), 201
-
-@app.route('/login', methods=['POST'])
-def login():
-    data = request.get_json()
-    user = User.query.filter_by(username=data['username']).first()
-    if not user or not check_password_hash(user.password, data['password']):
-        return jsonify({"message": "Invalid username or password"}), 401
-    token = jwt.encode(
-        {'id': user.id, 'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=2)},
-        app.config['SECRET_KEY'],
-        algorithm="HS256"
-    )
-    return jsonify({"token": token}), 200
 
 # Health check endpoint
 @app.route('/health', methods=['GET'])

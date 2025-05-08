@@ -45,20 +45,36 @@ with app.app_context():
 def token_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        token = request.headers.get('x-access-token')
-        if not token:
-            return jsonify({"message": "Token is missing!"}), 401
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({"message": "Token is missing or invalid!"}), 401
+        token = auth_header.split(" ")[1]
         try:
             data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=["HS256"])
-        except:
-            return jsonify({"message": "Token is invalid!"}), 401
-        return f(*args, **kwargs)
+            current_user = {"id": data["id"], "role": data["role"]}
+        except jwt.ExpiredSignatureError:
+            return jsonify({"message": "Token has expired!"}), 401
+        except jwt.InvalidTokenError:
+            return jsonify({"message": "Invalid token!"}), 401
+        return f(current_user, *args, **kwargs)
     return decorated
+
+# Roles required decorator
+def roles_required(*roles):
+    def decorator(f):
+        @wraps(f)
+        def decorated(current_user, *args, **kwargs):
+            if current_user["role"] not in roles:
+                return jsonify({"message": "You do not have permission to access this resource!"}), 403
+            return f(current_user, *args, **kwargs)
+        return decorated
+    return decorator
 
 # Endpoints
 @app.route('/purchases', methods=['POST'])
 @token_required
-def create_purchase():
+@roles_required("INSTITUTION_REP")
+def create_purchase(current_user):
     data = request.get_json()
     new_purchase = CreditPurchase(
         institution_id=data['institution_id'],
@@ -88,9 +104,30 @@ def create_purchase():
         }
     }), 201
 
+@app.route('/purchases', methods=['GET'])
+@token_required
+@roles_required("INSTITUTION_REP")
+def get_purchases(current_user):
+    institution_id = request.args.get('institution_id')
+    if institution_id:
+        purchases = CreditPurchase.query.filter_by(institution_id=institution_id).all()
+    else:
+        purchases = CreditPurchase.query.all()
+
+    return jsonify([{
+        "id": purchase.id,
+        "institution_id": purchase.institution_id,
+        "credits_bought": purchase.credits_bought,
+        "amount_paid": purchase.amount_paid,
+        "status": purchase.status,
+        "created_at": purchase.created_at,
+        "completed_at": purchase.completed_at
+    } for purchase in purchases]), 200
+
 @app.route('/purchases/<purchase_id>', methods=['GET'])
 @token_required
-def get_purchase(purchase_id):
+@roles_required("INSTITUTION_REP")
+def get_purchase(current_user, purchase_id):
     purchase = CreditPurchase.query.get(purchase_id)
     if not purchase:
         return jsonify({"message": "Purchase not found"}), 404
@@ -111,28 +148,10 @@ def get_purchase(purchase_id):
         }
     }), 200
 
-@app.route('/purchases', methods=['GET'])
-@token_required
-def get_purchases():
-    institution_id = request.args.get('institution_id')
-    if institution_id:
-        purchases = CreditPurchase.query.filter_by(institution_id=institution_id).all()
-    else:
-        purchases = CreditPurchase.query.all()
-
-    return jsonify([{
-        "id": purchase.id,
-        "institution_id": purchase.institution_id,
-        "credits_bought": purchase.credits_bought,
-        "amount_paid": purchase.amount_paid,
-        "status": purchase.status,
-        "created_at": purchase.created_at,
-        "completed_at": purchase.completed_at
-    } for purchase in purchases]), 200
-
 @app.route('/purchases/<purchase_id>/complete', methods=['PUT'])
 @token_required
-def complete_purchase(purchase_id):
+@roles_required("INSTITUTION_REP")
+def complete_purchase(current_user, purchase_id):
     purchase = CreditPurchase.query.get(purchase_id)
     if not purchase:
         return jsonify({"message": "Purchase not found"}), 404

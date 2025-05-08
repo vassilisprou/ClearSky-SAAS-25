@@ -46,12 +46,14 @@ with app.app_context():
 def token_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        token = request.headers.get('x-access-token')
+        token = request.headers.get('Authorization')
         if not token:
             return jsonify({"message": "Token is missing!"}), 401
         try:
             data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=["HS256"])
-        except:
+        except jwt.ExpiredSignatureError:
+            return jsonify({"message": "Token has expired!"}), 401
+        except jwt.InvalidTokenError:
             return jsonify({"message": "Token is invalid!"}), 401
         return f(data, *args, **kwargs)
     return decorated
@@ -60,6 +62,9 @@ def token_required(f):
 @app.route('/reviews', methods=['POST'])
 @token_required
 def create_review_request(user_data):
+    if user_data.get('role') != 'student':
+        return jsonify({"message": "Unauthorized"}), 403
+
     data = request.get_json()
     if not data.get('entry_id') or not data.get('student_code') or not data.get('reason'):
         return jsonify({"message": "Missing required fields"}), 400
@@ -85,15 +90,17 @@ def create_review_request(user_data):
 @token_required
 def get_review_requests(user_data):
     status = request.args.get('status')
-    if 'role' in user_data and user_data['role'] == 'instructor':
+    if user_data.get('role') == 'instructor':
         # Instructor can view all requests, optionally filtered by status
         query = ReviewRequest.query
         if status:
             query = query.filter_by(status=status)
         requests = query.all()
-    else:
+    elif user_data.get('role') == 'student':
         # Students can only view their own requests
         requests = ReviewRequest.query.filter_by(student_code=user_data['student_code']).all()
+    else:
+        return jsonify({"message": "Unauthorized"}), 403
 
     return jsonify([{
         "id": req.id,
@@ -111,6 +118,9 @@ def get_review_request(user_data, request_id):
     if not review_request:
         return jsonify({"message": "Review request not found"}), 404
 
+    if user_data.get('role') == 'student' and review_request.student_code != user_data['student_code']:
+        return jsonify({"message": "Unauthorized"}), 403
+
     return jsonify({
         "id": review_request.id,
         "entry_id": review_request.entry_id,
@@ -123,8 +133,8 @@ def get_review_request(user_data, request_id):
 @app.route('/reviews/<request_id>/respond', methods=['PUT'])
 @token_required
 def respond_to_review_request(user_data, request_id):
-    if 'role' not in user_data or user_data['role'] != 'instructor':
-        return jsonify({"message": "Unauthorized"}), 401
+    if user_data.get('role') != 'instructor':
+        return jsonify({"message": "Unauthorized"}), 403
 
     data = request.get_json()
     if not data.get('instructor_id') or not data.get('comments'):
@@ -170,13 +180,15 @@ def delete_review_request(user_data, request_id):
     if not review_request:
         return jsonify({"message": "Review request not found"}), 404
 
-    # Allow only admins or the student who created the request to delete it
-    if 'role' in user_data and user_data['role'] == 'admin' or review_request.student_code == user_data['student_code']:
-        db.session.delete(review_request)
-        db.session.commit()
-        return '', 204
-    else:
-        return jsonify({"message": "Unauthorized"}), 401
+    # Allow only the student who created the request or an instructor to delete it
+    if user_data.get('role') == 'student' and review_request.student_code != user_data['student_code']:
+        return jsonify({"message": "Unauthorized"}), 403
+    if user_data.get('role') == 'instructor' and review_request.status != ReviewStatus.PENDING:
+        return jsonify({"message": "Only pending requests can be deleted by instructors"}), 403
+
+    db.session.delete(review_request)
+    db.session.commit()
+    return '', 204
 
 @app.route('/health', methods=['GET'])
 def health_check():

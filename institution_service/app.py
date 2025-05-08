@@ -1,10 +1,9 @@
 from flask import Flask, request, jsonify
 from flask_sqlalchemy import SQLAlchemy
-from werkzeug.security import generate_password_hash, check_password_hash
-import jwt
-import datetime
 from functools import wraps
 from dotenv import load_dotenv
+import jwt
+import datetime
 import os
 import uuid
 
@@ -42,20 +41,36 @@ with app.app_context():
 def token_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        token = request.headers.get('x-access-token')
-        if not token:
-            return jsonify({"message": "Token is missing!"}), 401
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({"message": "Token is missing or invalid!"}), 401
+        token = auth_header.split(" ")[1]
         try:
             data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=["HS256"])
-        except:
-            return jsonify({"message": "Token is invalid!"}), 401
-        return f(*args, **kwargs)
+            current_user = {"id": data["id"], "role": data["role"]}
+        except jwt.ExpiredSignatureError:
+            return jsonify({"message": "Token has expired!"}), 401
+        except jwt.InvalidTokenError:
+            return jsonify({"message": "Invalid token!"}), 401
+        return f(current_user, *args, **kwargs)
     return decorated
+
+# Roles required decorator
+def roles_required(*roles):
+    def decorator(f):
+        @wraps(f)
+        def decorated(current_user, *args, **kwargs):
+            if current_user["role"] not in roles:
+                return jsonify({"message": "You do not have permission to access this resource!"}), 403
+            return f(current_user, *args, **kwargs)
+        return decorated
+    return decorator
 
 # Endpoints
 @app.route('/institutions', methods=['POST'])
 @token_required
-def create_institution():
+@roles_required("INSTITUTION_REP")
+def create_institution(current_user):
     data = request.get_json()
     new_institution = Institution(
         name=data['name'],
@@ -79,7 +94,8 @@ def create_institution():
 
 @app.route('/institutions/<institution_id>', methods=['GET'])
 @token_required
-def get_institution(institution_id):
+@roles_required("INSTITUTION_REP", "INSTRUCTOR")
+def get_institution(current_user, institution_id):
     institution = Institution.query.get(institution_id)
     if not institution:
         return jsonify({"message": "Institution not found"}), 404
@@ -95,7 +111,8 @@ def get_institution(institution_id):
 
 @app.route('/institutions/<institution_id>', methods=['PUT'])
 @token_required
-def update_institution(institution_id):
+@roles_required("INSTITUTION_REP")
+def update_institution(current_user, institution_id):
     institution = Institution.query.get(institution_id)
     if not institution:
         return jsonify({"message": "Institution not found"}), 404
@@ -113,18 +130,10 @@ def update_institution(institution_id):
         "contact_email": institution.contact_email
     }), 200
 
-@app.route('/institutions/<institution_id>/balance', methods=['GET'])
-@token_required
-def get_balance(institution_id):
-    balance = CreditBalance.query.filter_by(institution_id=institution_id).first()
-    if not balance:
-        return jsonify({"message": "Institution not found"}), 404
-
-    return jsonify({"available_credits": balance.available_credits}), 200
-
 @app.route('/institutions/<institution_id>/balance/add', methods=['POST'])
 @token_required
-def add_credits(institution_id):
+@roles_required("INSTITUTION_REP")
+def add_credits(current_user, institution_id):
     data = request.get_json()
     amount = data.get('amount', 0)
 
@@ -139,7 +148,8 @@ def add_credits(institution_id):
 
 @app.route('/institutions/<institution_id>/balance/deduct', methods=['POST'])
 @token_required
-def deduct_credits(institution_id):
+@roles_required("INSTITUTION_REP")
+def deduct_credits(current_user, institution_id):
     data = request.get_json()
     amount = data.get('amount', 0)
 
@@ -157,7 +167,8 @@ def deduct_credits(institution_id):
 
 @app.route('/institutions/<institution_id>/representatives', methods=['POST'])
 @token_required
-def add_representative(institution_id):
+@roles_required("INSTITUTION_REP")
+def add_representative(current_user, institution_id):
     data = request.get_json()
     new_representative = Representative(
         institution_id=institution_id,
@@ -174,7 +185,8 @@ def add_representative(institution_id):
 
 @app.route('/institutions/<institution_id>/representatives', methods=['GET'])
 @token_required
-def get_representatives(institution_id):
+@roles_required("INSTITUTION_REP")
+def get_representatives(current_user, institution_id):
     representatives = Representative.query.filter_by(institution_id=institution_id).all()
     if not representatives:
         return jsonify({"message": "No representatives found"}), 404

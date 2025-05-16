@@ -3,4 +3,4 @@ flask-sqlalchemy==3.0.5
 python-dotenv==1.0.0
 PyJWT==2.7.0
 werkzeug==2.3.7
-pymysql==1.0.3s
+pymysql==1.0.3

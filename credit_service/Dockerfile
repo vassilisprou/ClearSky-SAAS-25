@@ -7,4 +7,7 @@ RUN pip install -r requirements.txt
 
 COPY . .
 
+# Expose the port the app runs on
+EXPOSE 8003
+
 CMD ["python", "app.py"]

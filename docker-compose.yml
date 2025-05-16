@@ -5,113 +5,115 @@ services:
   # Databases for each microservice
   # --------------------
   user_db:
-    image: mariadb:10.6
-    restart: always
+    image: mariadb:10.9
     environment:
-      MARIADB_ROOT_PASSWORD: example
+      MARIADB_ROOT_PASSWORD: root_pass
       MARIADB_DATABASE: user_db
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: app_pass
     volumes:
       - user_db_data:/var/lib/mysql
 
-  institution_db:
-    image: mariadb:10.6
-    restart: always
-    environment:
-      MARIADB_ROOT_PASSWORD: example
-      MARIADB_DATABASE: institution_db
-    volumes:
-      - institution_db_data:/var/lib/mysql
-
-  credit_db:
-    image: mariadb:10.6
-    restart: always
-    environment:
-      MARIADB_ROOT_PASSWORD: example
-      MARIADB_DATABASE: credit_db
-    volumes:
-      - credit_db_data:/var/lib/mysql
-
-  grading_db:
-    image: mariadb:10.6
-    restart: always
-    environment:
-      MARIADB_ROOT_PASSWORD: example
-      MARIADB_DATABASE: grading_db
-    volumes:
-      - grading_db_data:/var/lib/mysql
-
-  review_db:
-    image: mariadb:10.6
-    restart: always
-    environment:
-      MARIADB_ROOT_PASSWORD: example
-      MARIADB_DATABASE: review_db
-    volumes:
-      - review_db_data:/var/lib/mysql
-
-  # --------------------
-  # Microservices
-  # --------------------
   user_service:
-    build: ./user_service
+    build:
+      context: ./user_service
+    env_file:
+      - ./user_service/.env
     ports:
       - "8001:8001"
     depends_on:
       - user_db
+
+  institution_db:
+    image: mariadb:10.9
     environment:
-      DATABASE_URL: mysql+pymysql://root:example@user_db:3306/user_db
-      JWT_SECRET: supersecret
-      PORT: 8001
+      MARIADB_ROOT_PASSWORD: root_pass
+      MARIADB_DATABASE: institution_db
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: app_pass
+    volumes:
+      - institution_db_data:/var/lib/mysql
 
   institution_service:
-    build: ./institution_service
+    build:
+      context: ./institution_service
+    env_file:
+      - ./institution_service/.env
     ports:
       - "8002:8002"
     depends_on:
       - institution_db
+
+  credit_db:
+    image: mariadb:10.9
     environment:
-      DATABASE_URL: mysql+pymysql://root:example@institution_db:3306/institution_db
-      JWT_SECRET: supersecret
-      PORT: 8002
+      MARIADB_ROOT_PASSWORD: root_pass
+      MARIADB_DATABASE: credit_db
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: app_pass
+    volumes:
+      - credit_db_data:/var/lib/mysql
 
   credit_service:
-    build: ./credit_service
+    build:
+      context: ./credit_service
+    env_file:
+      - ./credit_service/.env
     ports:
       - "8003:8003"
     depends_on:
       - credit_db
+
+  grading_db:
+    image: mariadb:10.9
     environment:
-      DATABASE_URL: mysql+pymysql://root:example@credit_db:3306/credit_db
-      JWT_SECRET: supersecret
-      PORT: 8003
+      MARIADB_ROOT_PASSWORD: root_pass
+      MARIADB_DATABASE: grading_db
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: app_pass
+    volumes:
+      - grading_db_data:/var/lib/mysql
 
   grading_service:
-    build: ./grading_service
+    build:
+      context: ./grading_service
+    env_file:
+      - ./grading_service/.env
     ports:
       - "8004:8004"
     depends_on:
       - grading_db
+
+  review_db:
+    image: mariadb:10.9
     environment:
-      DATABASE_URL: mysql+pymysql://root:example@grading_db:3306/grading_db
-      JWT_SECRET: supersecret
-      PORT: 8004
+      MARIADB_ROOT_PASSWORD: root_pass
+      MARIADB_DATABASE: review_db
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: app_pass
+    volumes:
+      - review_db_data:/var/lib/mysql
+
 
   review_service:
-    build: ./review_service
+    build:
+      context: ./review_service
+    env_file:
+      - ./review_service/.env
     ports:
       - "8005:8005"
     depends_on:
       - review_db
-    environment:
-      DATABASE_URL: mysql+pymysql://root:example@review_db:3306/review_db
-      JWT_SECRET: supersecret
-      PORT: 8005
 
   # --------------------
   # API Gateway
   # --------------------
+
   api_gateway:
-    build: ./api_gateway
+    build:
+      context: ./api_gateway
+    env_file:
+      - ./api_gateway/.env
     ports:
       - "8080:8080"
     depends_on:
@@ -120,21 +122,20 @@ services:
       - credit_service
       - grading_service
       - review_service
-    environment:
-      JWT_SECRET: supersecret
-      PORT: 8080
 
   # --------------------
   # Frontend
   # --------------------
+
   frontend:
     build: ./frontend
+    env_file:
+      - ./frontend/.env
     ports:
       - "3000:80"
-    environment:
-      REACT_APP_API_URL: http://localhost:8000/api
     depends_on:
       - api_gateway
+
 
 volumes:
   user_db_data:

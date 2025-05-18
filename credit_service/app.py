@@ -167,8 +167,12 @@ def complete_purchase(current_user, purchase_id):
     db.session.commit()
 
     # Call institution_service to add credits
-    institution_service_url = f"http://institution_service:8002/institutions/{purchase.institution_id}/balance/add"
-    response = requests.post(institution_service_url, json={"amount": purchase.credits_bought})
+    institution_service_url = f"http://institution_service:8002/institutions/{str(purchase.institution_id)}/balance/add"
+    headers = {}
+    if "Authorization" in request.headers:
+        headers["Authorization"] = request.headers["Authorization"]
+    response = requests.post(institution_service_url, json={"amount": purchase.credits_bought}, headers=headers)
+    print("DEBUG:", response.status_code, response.text)
     if response.status_code != 200:
         return jsonify({"message": "Failed to update institution credits"}), 400
 

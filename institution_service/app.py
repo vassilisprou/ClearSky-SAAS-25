@@ -132,7 +132,7 @@ def update_institution(current_user, institution_id):
 
 @app.route('/institutions/<institution_id>/balance/add', methods=['POST'])
 @token_required
-@roles_required("INSTITUTION_REP")
+@roles_required("INSTITUTION_REP", "INSTRUCTOR")
 def add_credits(current_user, institution_id):
     data = request.get_json()
     amount = data.get('amount', 0)
@@ -148,7 +148,7 @@ def add_credits(current_user, institution_id):
 
 @app.route('/institutions/<institution_id>/balance/deduct', methods=['POST'])
 @token_required
-@roles_required("INSTITUTION_REP")
+@roles_required("INSTITUTION_REP", "INSTRUCTOR")
 def deduct_credits(current_user, institution_id):
     data = request.get_json()
     amount = data.get('amount', 0)

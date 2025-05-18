@@ -116,7 +116,7 @@ def create_initial_grades(current_user):
                 header_row = i
                 break
         if header_row is None:
-            return jsonify({"message": "Invalid Excel format. Missing Greek headers."}), 400
+            return jsonify({"message": "Invalid Excel format."}), 400
 
         # reset stream and read with correct header
         file.stream.seek(0)
@@ -242,7 +242,7 @@ def create_final_grades(current_user):
     db.session.commit()
 
     # Deduct 1 credit via institution_service
-    inst_base = os.getenv("INSTITUTION_SERVICE_URL", "http://localhost:8002")
+    inst_base = os.getenv("INSTITUTION_SERVICE_URL", "http://institution_service:8002")
     deduct_url = f"{inst_base}/institutions/{institution_id}/balance/deduct"
     resp = requests.post(
         deduct_url,

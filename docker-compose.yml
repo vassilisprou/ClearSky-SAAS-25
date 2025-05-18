@@ -66,6 +66,7 @@ services:
       - "8003:8003"
     depends_on:
       - credit_db
+      - institution_service
 
   grading_db:
     image: mariadb:10.9

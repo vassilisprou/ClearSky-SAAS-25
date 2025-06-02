@@ -157,6 +157,28 @@ def delete_user(current_user, id):
     db.session.commit()
     return jsonify({"message": "User deleted"}), 200
 
+# Students and Instructors endpoints
+@app.route('/students', methods=['GET'])
+@token_required
+@roles_required("INSTITUTION_REP", "INSTRUCTOR")
+def get_students(current_user):
+    students = User.query.filter_by(role="STUDENT").all()
+    return jsonify([u.to_dict() for u in students]), 200
+
+@app.route('/instructors', methods=['GET'])
+@token_required
+@roles_required("INSTITUTION_REP")
+def get_instructors(current_user):
+    instructors = User.query.filter_by(role="INSTRUCTOR").all()
+    return jsonify([u.to_dict() for u in instructors]), 200
+
+@app.route('/reps', methods=['GET'])
+@token_required
+@roles_required("INSTITUTION_REP")
+def get_reps(current_user):
+    reps = User.query.filter_by(role="INSTITUTION_REP").all()
+    return jsonify([u.to_dict() for u in reps]), 200
+
 # Health check endpoint
 @app.route('/health', methods=['GET'])
 def health_check():

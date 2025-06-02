@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 
 import Login from './pages/Login';
+import Register from './pages/Register';
 
 import InstitutionLogin from './pages/InstitutionLogin';
 import InstitutionCredits from './pages/InstitutionCredits';
@@ -26,6 +27,7 @@ root.render(
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Login />} />
+        <Route path="/register" element={<Register />} />
 
         <Route path="/institution" element={<InstitutionLogin />} />
         <Route path="/institutioncredits" element={<InstitutionCredits />} />

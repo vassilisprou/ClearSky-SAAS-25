@@ -5,6 +5,7 @@ import os
 import jwt
 import requests
 from urllib.parse import urljoin
+from functools import wraps
 
 # Load environment variables from .env
 load_dotenv()
@@ -25,6 +26,11 @@ PORT = int(os.getenv('PORT', 8080))
 # Middleware: Verify JWT for /api/ routes
 @app.before_request
 def verify_jwt():
+    if request.method == 'OPTIONS':
+        return
+    # Εξαίρεση για login/register
+    if request.path in ['/api/user_service/login', '/api/user_service/register']:
+        return
     if request.path.startswith('/api/'):
         auth_header = request.headers.get('Authorization')
         if not auth_header or not auth_header.startswith('Bearer '):
@@ -36,6 +42,24 @@ def verify_jwt():
             return jsonify({"message": "Token has expired"}), 401
         except jwt.InvalidTokenError:
             return jsonify({"message": "Invalid token"}), 401
+
+def token_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if request.method == 'OPTIONS':
+            return '', 200
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({"message": "Missing or invalid token"}), 401
+        token = auth_header.split(' ')[1]
+        try:
+            jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+        except jwt.ExpiredSignatureError:
+            return jsonify({"message": "Token has expired"}), 401
+        except jwt.InvalidTokenError:
+            return jsonify({"message": "Invalid token"}), 401
+        return f(*args, **kwargs)
+    return decorated
 
 # Dynamic proxy route
 @app.route('/api/<service>/<path:path>', methods=['GET', 'POST', 'PUT', 'DELETE'])
@@ -75,4 +99,3 @@ def health_check():
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 8080))
     app.run(host="0.0.0.0", port=port)
-    

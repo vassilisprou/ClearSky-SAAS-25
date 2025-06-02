@@ -1,25 +1,51 @@
 import uuid
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy.dialects.postgresql import UUID
 
 db = SQLAlchemy()
 
 class Institution(db.Model):
     __tablename__ = "institutions"
-    institution_id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    name           = db.Column(db.String(120), nullable=False)
-    address        = db.Column(db.String(200), nullable=True)
-    contact_email  = db.Column(db.String(120), nullable=False)
-
-class Representative(db.Model):
-    __tablename__ = "representatives"
-    rep_id         = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id        = db.Column(UUID(as_uuid=True), nullable=False)
-    institution_id = db.Column(UUID(as_uuid=True), db.ForeignKey("institutions.institution_id"), nullable=False)
+    id              = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    name            = db.Column(db.String(120), nullable=False)
+    address         = db.Column(db.String(200), nullable=False)
+    contact_email   = db.Column(db.String(120), nullable=False, unique=True)
 
 class CreditBalance(db.Model):
     __tablename__ = "credit_balances"
-    institution_id    = db.Column(UUID(as_uuid=True),
-                                  db.ForeignKey("institutions.institution_id"),
-                                  primary_key=True)
+    id                = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    institution_id    = db.Column(db.String(36), db.ForeignKey('institutions.id'), nullable=False)
     available_credits = db.Column(db.Integer, nullable=False, default=0)
+
+class Representative(db.Model):
+    __tablename__ = "representatives"
+    id                = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    institution_id    = db.Column(db.String(36), db.ForeignKey('institutions.id'), nullable=False)
+    user_id           = db.Column(db.String(36), nullable=False)
+
+class Course(db.Model):
+    __tablename__ = "courses"
+    id                = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    title             = db.Column(db.String(120), nullable=False)
+    code              = db.Column(db.String(20), nullable=False, unique=True)
+    institution_id    = db.Column(db.String(36), db.ForeignKey('institutions.id'), nullable=False)
+    instructor_id     = db.Column(db.String(36), nullable=True)
+
+class Enrollment(db.Model):
+    __tablename__ = "enrollments"
+    id                = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    student_id        = db.Column(db.String(36), nullable=False)
+    course_id         = db.Column(db.String(36), db.ForeignKey('courses.id'), nullable=False)
+
+class GradeSheet(db.Model):
+    __tablename__ = "grade_sheets"
+    id                = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    course_id         = db.Column(db.String(36), db.ForeignKey('courses.id'), nullable=False)
+    term              = db.Column(db.String(10), nullable=False)
+
+class GradeEntry(db.Model):
+    __tablename__ = "grade_entries"
+    id                = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    sheet_id          = db.Column(db.String(36), db.ForeignKey('grade_sheets.id'), nullable=False)
+    student_code      = db.Column(db.String(36), nullable=False)
+    grade_value       = db.Column(db.Float, nullable=False)
+    remarks            = db.Column(db.String(200), nullable=True)

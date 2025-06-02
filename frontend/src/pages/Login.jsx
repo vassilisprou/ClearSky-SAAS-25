@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { jwtDecode } from 'jwt-decode';
 import Header from '../components/Header_Login';
 import '../components/textStyles.css';
 import '../components/boxStyles.css';
@@ -6,13 +8,35 @@ import '../components/buttonStyles.css';
 
 
 export default function Login() {
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // TODO: Add your login logic here, call backend API etc.
-    console.log('Login attempt:', { email, password });
+    try {
+      const response = await fetch('http://localhost:8080/api/user_service/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await response.json();
+      if (response.ok) {
+        localStorage.setItem('token', data.token);
+        // decode το token για να βρεις το ρόλο
+        const decoded = jwtDecode(data.token);
+        const role = decoded.role;
+
+        if (role === 'STUDENT') navigate('/studentmygrades');
+        else if (role === 'TEACHER') navigate('/teachermycourses');
+        else if (role === 'INSTITUTION_REP') navigate('/institutionaccounts');
+        else navigate('/');
+      } else {
+        alert(data.message || 'Login failed');
+      }
+    } catch {
+      alert('Network error');
+    }
   };
 
   return (
@@ -20,33 +44,33 @@ export default function Login() {
       <Header />
       <div className="box-default">
         <div className="box-header">
-            <div className="text-primary">Please enter your credentials</div>
+          <div className="text-primary">Please enter your credentials</div>
         </div>
 
 
         {/* Login Form */}
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
-            <div> 
-                <label htmlFor="email" className="text-secondary">
-                    Email
-                </label>
+            <div>
+              <label htmlFor="username" className="text-secondary">
+                Username
+              </label>
             </div>
             <input
-              id="email"
-              type="email"
+              id="username"
+              type="text"
               required
-              value={email}
-              onChange={e => setEmail(e.target.value)}
+              value={username}
+              onChange={e => setUsername(e.target.value)}
               className="box-form"
-              placeholder="example@mail.com"
+              placeholder="Enter your username"
             />
           </div>
           <div>
             <div>
-                <label htmlFor="password" className="text-secondary">
+              <label htmlFor="password" className="text-secondary">
                 Password
-                </label>
+              </label>
             </div>
             <input
               id="password"
@@ -60,27 +84,30 @@ export default function Login() {
           </div>
           <div>
             <button
-                type="submit"
-                className="btn-primary text-button "
+              type="submit"
+              className="btn-primary text-button"
             >
-                Login
-             </button>
-             <label className="text-secondary">or </label>
+              Login
+            </button>
+            <label className="text-secondary">or </label>
             <button
-                type="submit"
-                className="btn-primary text-button "
+              type="button"
+              className="btn-primary text-button"
+              onClick={() => alert('Google login not implemented')}
             >
-                Login with Google
+              Login with Google
+            </button>
+            <label className="text-secondary"> or </label>
+            <button
+              type="button"
+              className="btn-primary text-button"
+              onClick={() => navigate('/register')}
+            >
+              Create Account
             </button>
             </div>
         </form>
       </div>
-      <div className="box-default">
-        <div className="box-header">
-            <div className="text-primary">Message Area</div>
-        </div>
-      </div>
-
     </div>
   );
 }

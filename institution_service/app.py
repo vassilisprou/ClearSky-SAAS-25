@@ -6,6 +6,8 @@ import jwt
 import datetime
 import os
 import uuid
+import requests
+from models import db, Institution, CreditBalance, Representative, Course, Enrollment, GradeSheet, GradeEntry
 
 # Load environment variables from .env
 load_dotenv()
@@ -14,24 +16,8 @@ load_dotenv()
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'sqlite:///data.db')
 app.config['SECRET_KEY'] = os.getenv('JWT_SECRET', 'your_secret_key')
-db = SQLAlchemy(app)
+db.init_app(app)
 
-# Models
-class Institution(db.Model):
-    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    name = db.Column(db.String(120), nullable=False)
-    address = db.Column(db.String(200), nullable=False)
-    contact_email = db.Column(db.String(120), nullable=False, unique=True)
-
-class CreditBalance(db.Model):
-    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    institution_id = db.Column(db.String(36), db.ForeignKey('institution.id'), nullable=False)
-    available_credits = db.Column(db.Integer, nullable=False, default=0)
-
-class Representative(db.Model):
-    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    institution_id = db.Column(db.String(36), db.ForeignKey('institution.id'), nullable=False)
-    user_id = db.Column(db.String(36), nullable=False)
 
 # Create all tables on first request
 with app.app_context():
@@ -196,6 +182,108 @@ def get_representatives(current_user, institution_id):
         "institution_id": rep.institution_id,
         "user_id": rep.user_id
     } for rep in representatives]), 200
+
+@app.route('/courses', methods=['GET'])
+@token_required
+def get_courses(current_user):
+    courses = Course.query.all()
+    return jsonify([{
+        "id": c.id,
+        "title": c.title,
+        "code": c.code,
+        "institution_id": c.institution_id,
+        "instructor_id": c.instructor_id
+    } for c in courses]), 200
+
+@app.route('/courses', methods=['POST'])
+@token_required
+@roles_required("INSTITUTION_REP")
+def create_course(current_user):
+    data = request.get_json()
+    course = Course(
+        title=data['title'],
+        code=data['code'],
+        institution_id=data['institution_id'],
+        instructor_id=data.get('instructor_id')
+    )
+    db.session.add(course)
+    db.session.commit()
+    return jsonify({
+        "id": course.id,
+        "title": course.title,
+        "code": course.code,
+        "institution_id": course.institution_id,
+        "instructor_id": course.instructor_id
+    }), 201
+
+@app.route('/student/enroll', methods=['POST'])
+@token_required
+@roles_required("STUDENT")
+def enroll_course(current_user):
+    data = request.get_json()
+    course_id = data.get('course_id')
+    if not course_id:
+        return jsonify({"message": "Course ID required"}), 400
+    existing_enrollment = Enrollment.query.filter_by(student_id=current_user["id"], course_id=course_id).first()
+    if existing_enrollment:
+        return jsonify({"message": "Already enrolled in this course"}), 400
+    enrollment = Enrollment(
+        student_id=current_user["id"],
+        course_id=course_id
+    )
+    db.session.add(enrollment)
+    db.session.commit()
+
+    # Internal call to grading_service
+    try:
+        grading_url = "http://grading_service:8004/student/enroll"  # ή localhost:8004 αν τρέχεις τοπικά
+        headers = {
+            "Authorization": request.headers.get("Authorization"),
+            "Content-Type": "application/json"
+        }
+        resp = requests.post(grading_url, json={"course_id": course_id}, headers=headers, timeout=5)
+        if resp.status_code != 201:
+            return jsonify({"message": "Enrolled locally, but failed to sync with grading service", "grading_response": resp.text}), 207
+    except Exception as e:
+        return jsonify({"message": "Enrolled locally, but failed to sync with grading service", "error": str(e)}), 207
+
+    return jsonify({"message": "Enrolled successfully"}), 201
+
+@app.route('/student/unenroll', methods=['POST'])
+@token_required
+@roles_required("STUDENT")
+def unenroll_course(current_user):
+    data = request.get_json()
+    course_id = data.get('course_id')
+    if not course_id:
+        return jsonify({"message": "Course ID required"}), 400
+    enrollment = Enrollment.query.filter_by(student_id=current_user["id"], course_id=course_id).first()
+    if not enrollment:
+        return jsonify({"message": "Not enrolled in this course"}), 400
+    db.session.delete(enrollment)
+    db.session.commit()
+    return jsonify({"message": "Unenrolled successfully"}), 200
+
+@app.route('/enrollments', methods=['GET'])
+@token_required
+@roles_required("INSTRUCTOR", "INSTITUTION_REP")
+def get_all_enrollments(current_user):
+    enrollments = Enrollment.query.all()
+    return jsonify([{
+        "student_id": e.student_id,
+        "course_id": e.course_id
+    } for e in enrollments]), 200
+
+@app.route('/student/grades/<course_code>', methods=['GET'])
+@token_required
+@roles_required("STUDENT")
+def get_grade_for_course(current_user, course_code):
+    entries = GradeEntry.query.join(GradeSheet, GradeEntry.sheet_id == GradeSheet.id)\
+        .filter(GradeEntry.student_code == current_user["id"], GradeSheet.course_code == course_code).all()
+    return jsonify([{
+        "grade_value": e.grade_value,
+        "remarks": e.remarks
+    } for e in entries]), 200
 
 @app.route('/health', methods=['GET'])
 def health_check():

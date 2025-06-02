@@ -8,6 +8,8 @@ import pandas as pd
 import datetime
 import uuid
 import requests
+from models import db, GradeSheet, GradeEntry, GradeStatistics, Enrollment
+import sys
 
 # Load environment variables from .env
 load_dotenv()
@@ -16,29 +18,7 @@ load_dotenv()
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'sqlite:///data.db')
 app.config['SECRET_KEY'] = os.getenv('JWT_SECRET', 'your_secret_key')
-db = SQLAlchemy(app)
-
-# Models
-class GradeSheet(db.Model):
-    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    course_code = db.Column(db.String(50), nullable=False)
-    instructor_id = db.Column(db.String(36), nullable=False)
-    is_final = db.Column(db.Boolean, default=False)
-    created_at = db.Column(db.DateTime, default=datetime.datetime.utcnow)
-
-class GradeEntry(db.Model):
-    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    sheet_id = db.Column(db.String(36), db.ForeignKey('grade_sheet.id'), nullable=False)
-    student_code = db.Column(db.String(20), nullable=False)
-    grade_value = db.Column(db.Float, nullable=False)
-    remarks = db.Column(db.String(200), nullable=True)
-
-class GradeStatistics(db.Model):
-    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    sheet_id = db.Column(db.String(36), db.ForeignKey('grade_sheet.id'), nullable=False)
-    avg = db.Column(db.Float, nullable=False)
-    median = db.Column(db.Float, nullable=False)
-    distribution = db.Column(db.JSON, nullable=False)
+db.init_app(app)
 
 # Create all tables on first request
 with app.app_context():
@@ -299,9 +279,89 @@ def get_course_stats(current_user, course_code):
 
     return jsonify({"course_code": course_code, "overall_stats": stats}), 200
 
+@app.route('/student/enroll', methods=['POST'])
+@token_required
+@roles_required("STUDENT")
+def enroll_course(current_user):
+    data = request.get_json()
+    course_id = data.get('course_id')
+    if not course_id:
+        return jsonify({"message": "Course ID required"}), 400
+    # Check if already enrolled
+    if Enrollment.query.filter_by(student_id=current_user["id"], course_id=course_id).first():
+        return jsonify({"message": "Already enrolled"}), 400
+    enrollment = Enrollment(student_id=current_user["id"], course_id=course_id)
+    db.session.add(enrollment)
+    db.session.commit()
+    return jsonify({"message": "Enrolled successfully"}), 201
+
+@app.route('/student/unenroll', methods=['POST'])
+@token_required
+@roles_required("STUDENT")
+def unenroll_course(current_user):
+    data = request.get_json()
+    course_id = data.get('course_id')
+    if not course_id:
+        return jsonify({"message": "Course ID required"}), 400
+    enrollment = Enrollment.query.filter_by(student_id=current_user["id"], course_id=course_id).first()
+    if not enrollment:
+        return jsonify({"message": "Not enrolled in this course"}), 400
+    db.session.delete(enrollment)
+    db.session.commit()
+    return jsonify({"message": "Unenrolled successfully"}), 200
+
+@app.route('/student/courses', methods=['GET'])
+@token_required
+@roles_required("STUDENT")
+def get_student_courses(current_user):
+    print("current_user:", current_user, file=sys.stderr)
+    enrollments = Enrollment.query.filter_by(student_id=current_user["id"]).all()
+    print("enrollments:", enrollments, file=sys.stderr)
+    return jsonify([e.course_id for e in enrollments]), 200
+
+@app.route('/student/grades', methods=['GET'])
+@token_required
+@roles_required("STUDENT")
+def get_student_grades(current_user):
+    print("current_user:", current_user, file=sys.stderr)
+    entries = GradeEntry.query.filter_by(student_code=current_user["id"]).all()
+    print("entries found:", entries, file=sys.stderr)
+    result = []
+    for e in entries:
+        sheet = GradeSheet.query.get(e.sheet_id)
+        if sheet is None:
+            continue  # ή βάλε κάποιο default value
+        result.append({
+            "course_code": sheet.course_code,
+            "grade_value": e.grade_value,
+            "remarks": e.remarks
+        })
+    return jsonify(result), 200
+
 @app.route('/health', methods=['GET'])
 def health_check():
     return jsonify({"status": "healthy"}), 200
+
+@app.route('/enrollments', methods=['GET'])
+@token_required
+@roles_required("INSTRUCTOR", "INSTITUTION_REP")
+def get_all_enrollments(current_user):
+    enrollments = Enrollment.query.all()
+    return jsonify([{
+        "student_id": e.student_id,
+        "course_id": e.course_id
+    } for e in enrollments]), 200
+
+@app.route('/course/<course_code>/students', methods=['GET'])
+@token_required
+@roles_required("INSTRUCTOR")
+def get_students_for_course(current_user, course_code):
+    sheets = GradeSheet.query.filter_by(course_code=course_code, instructor_id=current_user["id"]).all()
+    student_ids = set()
+    for sheet in sheets:
+        entries = GradeEntry.query.filter_by(sheet_id=sheet.id).all()
+        student_ids.update([e.student_code for e in entries])
+    return jsonify(list(student_ids)), 200
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 8004))

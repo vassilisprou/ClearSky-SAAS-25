@@ -21,6 +21,7 @@ export default function Login() {
         body: JSON.stringify({ username, password }),
       });
       const data = await response.json();
+      console.log("Login response:", data);
       if (response.ok) {
         localStorage.setItem('token', data.token);
         // decode το token για να βρεις το ρόλο
@@ -28,7 +29,7 @@ export default function Login() {
         const role = decoded.role;
 
         if (role === 'STUDENT') navigate('/studentmygrades');
-        else if (role === 'TEACHER') navigate('/teachermycourses');
+        else if (role === 'INSTRUCTOR') navigate('/teachermycourses');
         else if (role === 'INSTITUTION_REP') navigate('/institutionaccounts');
         else navigate('/');
       } else {

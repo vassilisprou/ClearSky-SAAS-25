@@ -4,70 +4,89 @@ import '../components/boxStyles.css';
 import '../components/buttonStyles.css';
 import '../components/textStyles.css';
 
+// Helper to decode JWT and get studentId
+function getStudentIdFromToken(token) {
+  if (!token) return null;
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    return payload.id || payload.studentId || localStorage.getItem('user_id');
+  } catch {
+    return localStorage.getItem('user_id');
+  }
+}
+
 export default function MyGradesPage() {
   const [grades, setGrades] = useState([]);
-  const [activeReviewForm, setActiveReviewForm] = useState(null);
-  const [selectedGrade, setSelectedGrade] = useState(null);
-  const [reviewMessages, setReviewMessages] = useState({});
   const [loading, setLoading] = useState(true);
+  const [selectedGradeIdx, setSelectedGradeIdx] = useState(null);
+  const [error, setError] = useState(null);
 
   const token = localStorage.getItem('token');
+  const studentId = getStudentIdFromToken(token);
 
+  // Fetch grades on mount (calls the actual backend endpoint you have)
   useEffect(() => {
-    async function fetchData() {
-      setLoading(true);
-      try {
-        const gradesRes = await fetch('http://localhost:8080/api/grading_service/student/grades', {
-          headers: { 'Authorization': 'Bearer ' + token }
-        });
-        const gradesData = await gradesRes.json();
-        if (!Array.isArray(gradesData)) {
-          setGrades([]);
-          alert(gradesData.message || "Failed to fetch grades");
-        } else {
-          setGrades(gradesData);
-        }
-      } catch {
-        alert('Failed to fetch data');
-        setGrades([]);
-      }
+    if (!studentId || !token) {
+      setError('Not authenticated');
       setLoading(false);
+      return;
     }
-    fetchData();
-  }, [token]);
-
-  const submitReviewRequest = async (courseCode) => {
-    try {
-      const response = await fetch('http://localhost:8080/api/grading_service/review', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + token
-        },
-        body: JSON.stringify({
-          course_code: courseCode,
-          message: reviewMessages[courseCode]
-        })
-      });
-      if (response.ok) {
-        alert('Review request submitted successfully!');
-      } else {
-        alert('Failed to submit review request.');
+    setLoading(true);
+    console.log("Token used for grades fetch:", token);
+    fetch('http://localhost:8080/api/grading_service/student/grades', {
+      method: 'GET',
+      headers: {
+        'Authorization': 'Bearer ' + token
+        // ΜΗΝ βάζεις 'Content-Type' για GET!
       }
-    } catch {
-      alert('Network error');
-    }
-    setActiveReviewForm(null);
-  };
-
-  const handleReviewClick = (courseCode) => setActiveReviewForm(courseCode);
-
-  const handleReviewChange = (e, courseCode) => {
-    setReviewMessages((prev) => ({ ...prev, [courseCode]: e.target.value }));
-  };
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.message || 'Failed to fetch grades');
+        }
+        return res.json();
+      })
+      .then((data) => {
+        // Adapt the backend format to the UI format if needed
+        // Example: [{course_code, grade_value, remarks}]
+        setGrades(
+          Array.isArray(data)
+            ? data.map((g) => ({
+                course: g.course_code || g.course_id || '—',
+                period: g.period || '—',
+                status: 'closed', // You can adjust this if you have status info
+                grade: {
+                  total: g.grade_value,
+                  questions: g.questions || []
+                },
+                remarks: g.remarks || '',
+                reviewRequested: false // No review logic in backend yet
+              }))
+            : []
+        );
+        setError(null);
+      })
+      .catch((err) => {
+        setGrades([]);
+        setError(err.message || 'Failed to fetch grades');
+      })
+      .finally(() => setLoading(false));
+  }, [studentId, token]);
 
   if (loading) {
     return <div>Loading...</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-100 px-4 py-8">
+        <Header />
+        <div className="box-default max-w-5xl mx-auto mt-6 text-red-600">
+          {error}
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -80,54 +99,61 @@ export default function MyGradesPage() {
         <table className="w-full mt-4 text-left border-collapse">
           <thead>
             <tr className="text-secondary border-b border-gray-400">
-              <th className="p-2">Course Code</th>
-              <th className="p-2">Grade</th>
-              <th className="p-2">Remarks</th>
+              <th className="p-2">Course</th>
+              <th className="p-2">Period</th>
+              <th className="p-2">Status</th>
               <th className="p-2">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {grades.map((g) => (
-              <React.Fragment key={g.course_code}>
+            {grades.length === 0 && (
+              <tr>
+                <td colSpan={4} className="p-4 text-center text-secondary">
+                  No grades found.
+                </td>
+              </tr>
+            )}
+            {grades.map((g, idx) => (
+              <React.Fragment key={g.course + g.period + idx}>
                 <tr className="text-secondary border-b">
-                  <td className="p-2">{g.course_code}</td>
-                  <td className="p-2">{g.grade_value}</td>
-                  <td className="p-2">{g.remarks || '-'}</td>
+                  <td className="p-2">{g.course}</td>
+                  <td className="p-2">{g.period}</td>
+                  <td className="p-2">{g.status}</td>
                   <td className="p-2">
                     <button
                       className="btn text-button"
-                      onClick={() => setSelectedGrade(g)}
+                      onClick={() =>
+                        setSelectedGradeIdx(selectedGradeIdx === idx ? null : idx)
+                      }
                     >
-                      View Details
-                    </button>
-                    <button
-                      className="ml-2 btn text-button"
-                      onClick={() => handleReviewClick(g.course_code)}
-                    >
-                      Ask for review
+                      My Grade
                     </button>
                   </td>
                 </tr>
-                {activeReviewForm === g.course_code && (
+                {selectedGradeIdx === idx && g.grade && (
                   <tr>
-                    <td colSpan="4">
+                    <td colSpan={4}>
                       <div className="box-default mt-2 p-4">
-                        <label className="text-secondary block mb-2">
-                          Message to Instructor:
-                        </label>
-                        <textarea
-                          rows="4"
-                          className="box-form w-full mb-2"
-                          value={reviewMessages[g.course_code] || ''}
-                          onChange={(e) => handleReviewChange(e, g.course_code)}
-                          placeholder="Explain why you want a review..."
-                        />
-                        <button
-                          className="btn-primary text-button"
-                          onClick={() => submitReviewRequest(g.course_code)}
-                        >
-                          Submit Review Request
-                        </button>
+                        <div>
+                          <strong>Total Grade:</strong> {g.grade.total}
+                        </div>
+                        {g.grade.questions && g.grade.questions.length > 0 && (
+                          <div className="mt-2">
+                            <strong>Questions:</strong>
+                            <ul className="ml-4">
+                              {g.grade.questions.map((q, i) => (
+                                <li key={i}>
+                                  {q.q}: {q.score}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {g.remarks && (
+                          <div className="mt-2">
+                            <strong>Remarks:</strong> {g.remarks}
+                          </div>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -137,18 +163,6 @@ export default function MyGradesPage() {
           </tbody>
         </table>
       </div>
-      {selectedGrade && (
-        <div className="box-grade mt-6">
-          <div className="box-header">
-            <div className="text-primary">My Grade Details</div>
-          </div>
-          <div className="text-secondary mb-2">
-            Course: {selectedGrade.course_code}<br />
-            Grade: {selectedGrade.grade_value}<br />
-            Remarks: {selectedGrade.remarks || '-'}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

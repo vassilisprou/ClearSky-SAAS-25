@@ -314,6 +314,7 @@ def unenroll_course(current_user):
 @token_required
 @roles_required("STUDENT")
 def get_student_courses(current_user):
+    print("HEADERS:", dict(request.headers), file=sys.stderr)
     print("current_user:", current_user, file=sys.stderr)
     enrollments = Enrollment.query.filter_by(student_id=current_user["id"]).all()
     print("enrollments:", enrollments, file=sys.stderr)
@@ -323,6 +324,7 @@ def get_student_courses(current_user):
 @token_required
 @roles_required("STUDENT")
 def get_student_grades(current_user):
+    print("HEADERS:", dict(request.headers), file=sys.stderr)
     print("current_user:", current_user, file=sys.stderr)
     entries = GradeEntry.query.filter_by(student_code=current_user["id"]).all()
     print("entries found:", entries, file=sys.stderr)

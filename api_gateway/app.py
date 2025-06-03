@@ -71,18 +71,30 @@ def proxy(service, path):
     url = urljoin(target, path)
 
     try:
-        # Forward the request
-        resp = requests.request(
-            method=request.method,
-            url=url,
-            headers={
-                "Authorization": request.headers.get("Authorization"),
-                "Content-Type": request.headers.get("Content-Type"),
-            },
-            params=request.args,
-            json=request.get_json(),
-        )
-        # Return the response from the target service
+        headers = {}
+        if request.headers.get("Authorization"):
+            headers["Authorization"] = request.headers.get("Authorization")
+        # Μόνο για POST/PUT/DELETE στέλνεις Content-Type
+        if request.method in ['POST', 'PUT', 'DELETE'] and request.headers.get("Content-Type"):
+            headers["Content-Type"] = request.headers.get("Content-Type")
+
+        # Μόνο για POST/PUT/DELETE στέλνεις json body
+        if request.method in ['POST', 'PUT', 'DELETE']:
+            resp = requests.request(
+                method=request.method,
+                url=url,
+                headers=headers,
+                params=request.args,
+                json=request.get_json(silent=True),
+            )
+        else:
+            resp = requests.request(
+                method=request.method,
+                url=url,
+                headers=headers,
+                params=request.args,
+            )
+
         return Response(
             resp.content,
             status=resp.status_code,

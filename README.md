@@ -43,5 +43,7 @@
 Ανοίξτε το τερματικό και εκτελέστε την εντολή για να κλωνοποιήσετε το repository:
 ```bash
 git clone https://github.com/<username>/clearSKY.git
-cd clearSKY
+
+### Βήμα 2: Πλογηθείτε στο project directory
+cd saas25-40
 

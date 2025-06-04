@@ -204,7 +204,8 @@ def create_course(current_user):
         title=data['title'],
         code=data['code'],
         institution_id=data['institution_id'],
-        instructor_id=data.get('instructor_id')
+        instructor_id=data.get('instructor_id'),
+        periods=data.get('periods', ["Χειμερινό", "Εαρινό"])
     )
     db.session.add(course)
     db.session.commit()
@@ -300,6 +301,20 @@ def get_available_courses(current_user):
         "code": c.code,
         "institution_id": c.institution_id,
         "instructor_id": c.instructor_id
+    } for c in courses]), 200
+
+@app.route('/instructor/courses', methods=['GET'])
+@token_required
+@roles_required("INSTRUCTOR")
+def get_instructor_courses(current_user):
+    courses = Course.query.filter_by(instructor_id=current_user["id"]).all()
+    return jsonify([{
+        "id": c.id,
+        "title": c.title,
+        "code": c.code,
+        "institution_id": c.institution_id,
+        "instructor_id": c.instructor_id,
+        "periods": c.periods if hasattr(c, "periods") and c.periods else ["Χειμερινό", "Εαρινό"]
     } for c in courses]), 200
 
 @app.route('/health', methods=['GET'])

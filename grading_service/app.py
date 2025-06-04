@@ -324,15 +324,16 @@ def get_student_courses(current_user):
 @token_required
 @roles_required("STUDENT")
 def get_student_grades(current_user):
-    print("HEADERS:", dict(request.headers), file=sys.stderr)
-    print("current_user:", current_user, file=sys.stderr)
-    entries = GradeEntry.query.filter_by(student_code=current_user["id"]).all()
-    print("entries found:", entries, file=sys.stderr)
+    # Πάρε το student_code από το user_service
+    student_code = get_student_code(current_user["id"])
+    if not student_code:
+        return jsonify({"message": "Student code not found"}), 404
+    entries = GradeEntry.query.filter_by(student_code=student_code).all()
     result = []
     for e in entries:
         sheet = GradeSheet.query.get(e.sheet_id)
         if sheet is None:
-            continue  # ή βάλε κάποιο default value
+            continue
         result.append({
             "course_code": sheet.course_code,
             "grade_value": e.grade_value,
@@ -364,6 +365,13 @@ def get_students_for_course(current_user, course_code):
         entries = GradeEntry.query.filter_by(sheet_id=sheet.id).all()
         student_ids.update([e.student_code for e in entries])
     return jsonify(list(student_ids)), 200
+
+def get_student_code(user_id):
+    USER_SERVICE_URL = os.getenv("USER_SERVICE_URL", "http://user_service:8001")
+    resp = requests.get(f"{USER_SERVICE_URL}/users/{user_id}")
+    if resp.status_code == 200:
+        return resp.json().get("student_code")
+    return None
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 8004))

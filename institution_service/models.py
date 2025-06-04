@@ -29,6 +29,7 @@ class Course(db.Model):
     code              = db.Column(db.String(20), nullable=False, unique=True)
     institution_id    = db.Column(db.String(36), db.ForeignKey('institutions.id'), nullable=False)
     instructor_id     = db.Column(db.String(36), nullable=True)
+    periods           = db.Column(db.PickleType, default=list)
 
 class Enrollment(db.Model):
     __tablename__ = "enrollments"

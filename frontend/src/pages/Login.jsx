@@ -6,14 +6,17 @@ import '../components/textStyles.css';
 import '../components/boxStyles.css';
 import '../components/buttonStyles.css';
 
-
 export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setMessage('');
+    setError('');
     try {
       const response = await fetch('http://localhost:8080/api/user_service/login', {
         method: 'POST',
@@ -28,15 +31,16 @@ export default function Login() {
         const decoded = jwtDecode(data.token);
         const role = decoded.role;
 
+        setMessage('Login successful!');
         if (role === 'STUDENT') navigate('/studentmygrades');
         else if (role === 'INSTRUCTOR') navigate('/teachermycourses');
         else if (role === 'INSTITUTION_REP') navigate('/institutionaccounts');
         else navigate('/');
       } else {
-        alert(data.message || 'Login failed');
+        setError(data.message || 'Login failed');
       }
     } catch {
-      alert('Network error');
+      setError('Network error');
     }
   };
 
@@ -47,7 +51,6 @@ export default function Login() {
         <div className="box-header">
           <div className="text-primary">Please enter your credentials</div>
         </div>
-
 
         {/* Login Form */}
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -106,8 +109,20 @@ export default function Login() {
             >
               Create Account
             </button>
-            </div>
+          </div>
         </form>
+        {/* Message Area */}
+        {(message || error) && (
+          <div className="mt-4">
+            {message && <div className="text-green-600">{message}</div>}
+            {error && <div className="text-red-600">{error}</div>}
+          </div>
+        )}
+      </div>
+      <div className="box-default">
+        <div className="box-header">
+          <div className="text-primary">Message Area</div>
+        </div>
       </div>
     </div>
   );

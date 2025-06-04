@@ -11,14 +11,23 @@ class UserRole(Enum):
     INSTRUCTOR = "INSTRUCTOR"
     INSTITUTION_REP = "INSTITUTION_REP"
 
+
 class User(db.Model):
-    __tablename__ = "users"
-    user_id      = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    username     = db.Column(db.String(80), unique=True, nullable=False)
-    email        = db.Column(db.String(120), unique=True, nullable=False)
-    password_hash= db.Column(db.String(256), nullable=False)
-    student_code = db.Column(db.String(20), unique=True, nullable=True)
-    role         = db.Column(db.Enum(UserRole), nullable=False)
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    username = db.Column(db.String(80), nullable=False, unique=True)
+    email = db.Column(db.String(120), nullable=False, unique=True)
+    password = db.Column(db.String(128), nullable=False)
+    student_code = db.Column(db.String(20), nullable=True)
+    role = db.Column(db.String(20), nullable=False, default="STUDENT")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "username": self.username,
+            "email": self.email,
+            "student_code": self.student_code,
+            "role": self.role
+        }
 
 class SessionToken(db.Model):
     __tablename__ = "session_tokens"

@@ -5,116 +5,91 @@ import '../components/textStyles.css';
 import '../components/buttonStyles.css';
 
 export default function CreditsForm() {
-  const [formData, setFormData] = useState({
-    name: '',
-    code: '',
-    address: '',
-    phone: '',
-    email: '',
-  });
+  const [credits, setCredits] = useState('');
+  const [method, setMethod] = useState('card');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const token = localStorage.getItem('token');
 
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log('Institution submitted:', formData);
+    setMessage('');
+    setError('');
+    try {
+      const response = await fetch('http://localhost:8080/api/credit_service/purchases', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + token,
+        },
+        body: JSON.stringify({
+          credits_bought: Number(credits),
+          method: method,
+        }),
+      });
+      const data = await response.json();
+      if (response.ok) {
+        setMessage('Credits purchase request submitted! Complete payment to activate credits.');
+        setCredits('');
+      } else {
+        setError(data.message || 'Purchase failed');
+      }
+    } catch {
+      setError('Network error');
+    }
   };
 
   return (
     <div className="min-h-screen bg-gray-100 px-4 py-8">
       <Header />
 
-      <div className="box-default">
+      <div className="box-default max-w-md mx-auto">
         <div className="box-header">
-        <div className="text-primary">Buy Credits</div>
+          <div className="text-primary">Buy Credits</div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 mt-4">
           <div>
-            <label className="text-secondary" htmlFor="name">Institution Name</label>
-            <div><input
-              type="text"
-              name="name"
-              id="name"
-              value={formData.name}
-              onChange={handleChange}
+            <label className="text-secondary" htmlFor="credits">Number of credits</label>
+            <input
+              type="number"
+              name="credits"
+              id="credits"
+              value={credits}
+              onChange={e => setCredits(e.target.value)}
               required
+              min={1}
               className="box-form"
-              placeholder="Name"
-            /></div>
+              placeholder="e.g. 10"
+            />
           </div>
-
           <div>
-            <label className="text-secondary" htmlFor="code">Institution Code</label>
-            <div><input
-              type="text"
-              name="code"
-              id="code"
-              value={formData.code}
-              onChange={handleChange}
-              required
+            <label className="text-secondary" htmlFor="method">Payment Method</label>
+            <select
+              name="method"
+              id="method"
+              value={method}
+              onChange={e => setMethod(e.target.value)}
               className="box-form"
-              placeholder="Code"
-            /></div>
+            >
+              <option value="card">Card</option>
+              <option value="bank">Bank Transfer</option>
+            </select>
           </div>
-
-          <div>
-            <label className="text-secondary" htmlFor="address">Address</label>
-            <div><input
-              type="text"
-              name="address"
-              id="address"
-              value={formData.address}
-              onChange={handleChange}
-              required
-              className="box-form"
-              placeholder="Address"
-            /></div>
-          </div>
-
-          <div>
-            <label className="text-secondary" htmlFor="phone">Phone</label>
-            <div><input
-              type="tel"
-              name="Phone"
-              id="Phone"
-              value={formData.phone}
-              onChange={handleChange}
-              required
-              className="box-form"
-              placeholder="+30 212345678"
-            /></div>
-          </div>
-
-          <div>
-            <label className="text-secondary" htmlFor="email">Email</label>
-            <div><input
-              type="email"
-              name="email"
-              id="email"
-              value={formData.email}
-              onChange={handleChange}
-              required
-              className="box-form"
-              placeholder="example@ntua.gr"
-            /></div>
-          </div>
-
-          <div>
-            <button type="submit" className="btn-primary text-button">
-              Submit 
-            </button>
-          </div>
+          <button type="submit" className="btn-primary text-button">
+            Purchase
+          </button>
         </form>
+        {(message || error) && (
+          <div className="mt-4">
+            {message && <div className="text-green-600">{message}</div>}
+            {error && <div className="text-red-600">{error}</div>}
+          </div>
+        )}
       </div>
       <div className="box-default">
         <div className="box-header">
-            <div className="text-primary">Message Area</div>
+          <div className="text-primary">Message Area</div>
         </div>
       </div>
     </div>

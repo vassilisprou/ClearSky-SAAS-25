@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Header from '../components/Header_Teacher';
 import '../components/boxStyles.css';
 import '../components/textStyles.css';
@@ -6,11 +6,26 @@ import '../components/buttonStyles.css';
 
 export default function FinalGrades() {
   const [file, setFile] = useState(null);
+  const [courses, setCourses] = useState([]);
   const [formData, setFormData] = useState({
     course: '',
     period: '',
-    numGrades: '',
   });
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const token = localStorage.getItem('token');
+
+  // Φέρε τα courses του instructor από το backend
+  useEffect(() => {
+    fetch('http://localhost:8080/api/institution_service/instructor/courses', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    })
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(data => setCourses(Array.isArray(data) ? data : []))
+      .catch(() => setCourses([]));
+  }, [token]);
 
   const handleFileChange = (e) => {
     setFile(e.target.files[0]);
@@ -23,19 +38,48 @@ export default function FinalGrades() {
     });
   };
 
-  const handleConfirm = (e) => {
+  const handleConfirm = async (e) => {
     e.preventDefault();
-    console.log('Submitted grades:', file, formData);
-    alert('Grades submitted successfully!');
+    setMessage('');
+    setError('');
+    if (!file || !formData.course || !formData.period) {
+      setError('Please select file, course, and period.');
+      return;
+    }
+    setLoading(true);
+    const data = new FormData();
+    data.append('file', file);
+    data.append('course_code', formData.course);
+    data.append('period', formData.period);
+
+    try {
+      const res = await fetch('http://localhost:8080/api/grading_service/grades/final', {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + token
+        },
+        body: data
+      });
+      const result = await res.json();
+      if (res.ok) {
+        setMessage('Final grades uploaded successfully!');
+        setFile(null);
+        setFormData({ course: '', period: '' });
+      } else {
+        setError(result.message || 'Upload failed');
+      }
+    } catch {
+      setError('Network error');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleCancel = () => {
     setFile(null);
-    setFormData({
-      course: '',
-      period: '',
-      numGrades: '',
-    });
+    setFormData({ course: '', period: '' });
+    setMessage('');
+    setError('');
   };
 
   return (
@@ -47,88 +91,78 @@ export default function FinalGrades() {
         <div className="box-header">
           <div className="text-primary">Upload Final Grades</div>
         </div>
-        <div className="text-secondary text-center">
-          <input
-            type="file"
-            accept=".xlsx"
-            onChange={handleFileChange}
-            className="box-form"
-          />
-          {file && <p className="mt-2 text-muted">Selected file: {file.name}</p>}
-        </div>
-        <div className="flex justify-center gap-6 pt-4">
-        <button type="submit" className="btn-primary text-button">
-            Submit Final Grades 
-          </button>
+        <form onSubmit={handleConfirm}>
+          <div className="text-secondary text-center">
+            <input
+              type="file"
+              accept=".xlsx"
+              onChange={handleFileChange}
+              className="box-form"
+              required
+            />
+            {file && <p className="mt-2 text-muted">Selected file: {file.name}</p>}
           </div>
-
+          <div className="flex justify-center gap-6 pt-4">
+            <button type="submit" className="btn-primary text-button" disabled={loading}>
+              {loading ? 'Uploading...' : 'Submit Final Grades'}
+            </button>
+            <button type="button" onClick={handleCancel} className="btn-primary text-button bg-red-500">
+              CANCEL
+            </button>
+          </div>
+        </form>
+        {message && <div className="text-green-600 mt-4">{message}</div>}
+        {error && <div className="text-red-600 mt-4">{error}</div>}
       </div>
 
-      {/* Parse File + Form Box */}
+      {/* Form Box */}
       <div className="box-default max-w-2xl mx-auto">
         <div className="box-header">
-          <div className="text-primary">Parsed Grade Details</div>
+          <div className="text-primary">Grade Details</div>
         </div>
-
-        <form onSubmit={handleConfirm} className="space-y-4 mt-4">
+        <form className="space-y-4 mt-4">
           <div>
             <label htmlFor="course" className="text-secondary">Course</label>
-            <div><select
-              name="course"
-              id="course"
-              value={formData.course}
-              onChange={handleInputChange}
-              required
-              className="box-form"
-            >
-              <option value="">Select Course</option>
-              <option value="Math 101">Math 101</option>
-              <option value="Physics 102">Physics 102</option>
-              <option value="Chemistry 103">Chemistry 103</option>
-            </select></div>
+            <div>
+              <select
+                name="course"
+                id="course"
+                value={formData.course}
+                onChange={handleInputChange}
+                required
+                className="box-form"
+              >
+                <option value="">Select Course</option>
+                {courses.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.title} ({c.code})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-
           <div>
             <label htmlFor="period" className="text-secondary">Period</label>
-            <div><select
-              name="period"
-              id="period"
-              value={formData.period}
-              onChange={handleInputChange}
-              required
-              className="box-form"
-            >
-              <option value="">Select Period</option>
-              <option value="June 2024">June 2024</option>
-              <option value="September 2024">September 2024</option>
-              <option value="February 2025">February 2025</option>
-            </select></div>
-          </div>
-
-          <div>
-            <label htmlFor="numGrades" className="text-secondary">n. of grades</label>
-            <div><input
-              type="number"
-              name="numGrades"
-              id="numGrades"
-              value={formData.numGrades}
-              onChange={handleInputChange}
-              required
-              min="1"
-              className="box-form"
-              placeholder="e.g. 50"
-            /></div>
-          </div>
-
-          <div className="flex justify-center gap-6 pt-4">
-            <button type="submit" className="btn-primary text-button">CONFIRM</button>
-            <button type="button" onClick={handleCancel} className="btn-primary text-button bg-red-500">CANCEL</button>
+            <div>
+              <select
+                name="period"
+                id="period"
+                value={formData.period}
+                onChange={handleInputChange}
+                required
+                className="box-form"
+              >
+                <option value="">Select Period</option>
+                <option value="Χειμερινό">Χειμερινό</option>
+                <option value="Εαρινό">Εαρινό</option>
+              </select>
+            </div>
           </div>
         </form>
       </div>
       <div className="box-default">
         <div className="box-header">
-            <div className="text-primary">Message Area</div>
+          <div className="text-primary">Message Area</div>
         </div>
       </div>
     </div>

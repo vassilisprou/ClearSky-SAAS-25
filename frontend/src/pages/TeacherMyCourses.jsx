@@ -149,6 +149,60 @@ export default function TeacherMyCourses() {
           <div className="text-primary">Message Area</div>
         </div>
       </div>
+      {selectedCourse && selectedPeriod && (
+        <div className="mt-6 flex gap-4">
+          {/* Ανέβασμα βαθμών */}
+          <form
+            action={`http://localhost:8080/api/grading_service/grades/upload`}
+            method="POST"
+            encType="multipart/form-data"
+            onSubmit={e => {
+              e.preventDefault();
+              const formData = new FormData(e.target);
+              formData.append('course_code', selectedCourseObj.code || selectedCourseObj.name);
+              formData.append('period', selectedPeriod);
+              fetch(`http://localhost:8080/api/grading_service/grades/upload`, {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + token },
+                body: formData
+              })
+                .then(res => res.json())
+                .then(data => alert(data.message || 'Grades uploaded!'))
+                .catch(() => alert('Upload failed'));
+            }}
+          >
+            <input type="file" name="file" accept=".xlsx" required />
+            <button type="submit" className="btn-primary text-button ml-2">Upload Grades (xlsx)</button>
+          </form>
+          {/* Στατιστικά */}
+          <button
+            className="btn-primary text-button"
+            onClick={async () => {
+              const res = await fetch(
+                `http://localhost:8080/api/grading_service/grades/stats/${selectedCourseObj.code || selectedCourseObj.name}?period=${selectedPeriod}`,
+                { headers: { 'Authorization': 'Bearer ' + token } }
+              );
+              if (res.ok) {
+                const stats = await res.json();
+                alert(`Mean: ${stats.mean}, Median: ${stats.median}, Min: ${stats.min}, Max: ${stats.max}`);
+              } else {
+                alert('No statistics found');
+              }
+            }}
+          >
+            Show Statistics
+          </button>
+          {/* Review Requests */}
+          <button
+            className="btn-secondary text-button"
+            onClick={() => {
+              // π.χ. navigate(`/teacherreviews?course=${selectedCourseObj.code || selectedCourseObj.name}&period=${selectedPeriod}`)
+            }}
+          >
+            Review Requests
+          </button>
+        </div>
+      )}
     </div>
   );
 }

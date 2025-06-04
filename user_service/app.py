@@ -8,6 +8,8 @@ from dotenv import load_dotenv
 import os
 import uuid
 
+from models import User, db
+
 # Load environment variables from .env
 load_dotenv()
 
@@ -17,23 +19,6 @@ app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'sqlite:///dat
 app.config['SECRET_KEY'] = os.getenv('JWT_SECRET', 'your_secret_key')
 db = SQLAlchemy(app)
 
-# User model
-class User(db.Model):
-    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    username = db.Column(db.String(80), nullable=False, unique=True)
-    email = db.Column(db.String(120), nullable=False, unique=True)
-    password = db.Column(db.String(128), nullable=False)
-    student_code = db.Column(db.String(20), nullable=True)
-    role = db.Column(db.String(20), nullable=False, default="STUDENT")
-
-    def to_dict(self):
-        return {
-            "id": self.id,
-            "username": self.username,
-            "email": self.email,
-            "student_code": self.student_code,
-            "role": self.role
-        }
 
 with app.app_context():
     db.create_all()

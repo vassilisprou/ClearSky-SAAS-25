@@ -91,13 +91,25 @@ def create_review_request(user_data):
 def get_review_requests(user_data):
     status = request.args.get('status')
     if user_data.get('role') == 'instructor':
-        # Instructor can view all requests, optionally filtered by status
-        query = ReviewRequest.query
+        # Πάρε τα courses του instructor από το institution_service
+        try:
+            inst_url = os.getenv("INSTITUTION_SERVICE_URL", "http://institution_service:8002")
+            headers = {"Authorization": request.headers.get("Authorization")}
+            resp = requests.get(f"{inst_url}/instructor/courses", headers=headers, timeout=5)
+            if resp.status_code == 200:
+                courses = resp.json()
+                course_codes = [c["code"] for c in courses]
+            else:
+                return jsonify({"message": "Could not fetch instructor courses"}), 502
+        except Exception as e:
+            return jsonify({"message": "Error contacting institution_service", "error": str(e)}), 502
+
+        # Φίλτραρε τα review requests μόνο για τα courses του instructor
+        query = ReviewRequest.query.filter(ReviewRequest.course_code.in_(course_codes))
         if status:
             query = query.filter_by(status=status)
         requests = query.all()
     elif user_data.get('role') == 'student':
-        # Students can only view their own requests
         requests = ReviewRequest.query.filter_by(student_code=user_data['student_code']).all()
     else:
         return jsonify({"message": "Unauthorized"}), 403
@@ -106,6 +118,7 @@ def get_review_requests(user_data):
         "id": req.id,
         "entry_id": req.entry_id,
         "student_code": req.student_code,
+        "course_code": getattr(req, "course_code", None),
         "reason": req.reason,
         "status": req.status,
         "requested_at": req.requested_at
@@ -130,37 +143,51 @@ def get_review_request(user_data, request_id):
         "requested_at": review_request.requested_at
     }), 200
 
-@app.route('/reviews/<request_id>/respond', methods=['PUT'])
+@app.route('/reviews/<request_id>/reply', methods=['POST'])
 @token_required
-def respond_to_review_request(user_data, request_id):
+def reply_review_request(user_data, request_id):
     if user_data.get('role') != 'instructor':
         return jsonify({"message": "Unauthorized"}), 403
-
-    data = request.get_json()
-    if not data.get('instructor_id') or not data.get('comments'):
-        return jsonify({"message": "Missing required fields"}), 400
 
     review_request = ReviewRequest.query.get(request_id)
     if not review_request or review_request.status != ReviewStatus.PENDING:
         return jsonify({"message": "Review request not found or already addressed"}), 404
 
-    # Create ReviewResponse
+    # Ανέβασε attachment αν υπάρχει
+    comments = request.form.get('message', '')
+    action = request.form.get('action', '')
+    attachment = request.files.get('attachment')
+    new_grade_value = request.form.get('new_grade_value')
+    instructor_id = user_data.get('id')
+
+    # Αποθήκευσε το attachment αν υπάρχει (προαιρετικά)
+    attachment_path = None
+    if attachment:
+        upload_folder = os.getenv('UPLOAD_FOLDER', '/tmp')
+        os.makedirs(upload_folder, exist_ok=True)
+        filename = f"{uuid.uuid4()}_{attachment.filename}"
+        filepath = os.path.join(upload_folder, filename)
+        attachment.save(filepath)
+        attachment_path = filepath
+
+    # Δημιούργησε ReviewResponse
     new_response = ReviewResponse(
         request_id=review_request.id,
-        instructor_id=data['instructor_id'],
-        new_grade_value=data.get('new_grade_value'),
-        comments=data['comments']
+        instructor_id=instructor_id,
+        new_grade_value=float(new_grade_value) if new_grade_value else None,
+        comments=comments
+        # Μπορείς να προσθέσεις attachment_path αν το βάλεις στο μοντέλο
     )
     db.session.add(new_response)
 
-    # Update ReviewRequest status
+    # Ενημέρωσε το status του ReviewRequest
     review_request.status = ReviewStatus.ADDRESSED
     db.session.commit()
 
-    # If new_grade_value is provided, call grading_service to update the grade
-    if data.get('new_grade_value'):
+    # Αν υπάρχει new_grade_value, ενημέρωσε το grading_service
+    if new_grade_value:
         grading_service_url = f"http://grading_service:8004/grades/entry/{review_request.entry_id}"
-        response = requests.post(grading_service_url, json={"grade_value": data['new_grade_value']})
+        response = requests.post(grading_service_url, json={"grade_value": float(new_grade_value)})
         if response.status_code != 200:
             return jsonify({"message": "Failed to update grade in grading_service"}), 400
 

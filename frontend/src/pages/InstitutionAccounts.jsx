@@ -6,12 +6,15 @@ import '../components/buttonStyles.css';
 
 export default function InstitutionUserManagement() {
   const [formData, setFormData] = useState({
-    userType: '',      // <-- new field for user type
+    userType: '',
     fullName: '',
     email: '',
-    role: '',
+    id: '',
     password: '',
   });
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const token = localStorage.getItem('token');
 
   const handleChange = (e) => {
     setFormData({
@@ -20,10 +23,78 @@ export default function InstitutionUserManagement() {
     });
   };
 
-  const handleSubmit = (e) => {
+  // Δημιουργία χρήστη
+  const handleCreateUser = async (e) => {
     e.preventDefault();
-    console.log('Create user for institution:', formData);
-    setFormData({ userType: '', fullName: '', email: '', role: '', password: '' });
+    setMessage('');
+    setError('');
+    // Mapping ρόλου
+    let role = '';
+    if (formData.userType === 'institution_manager') role = 'INSTITUTION_REP';
+    else if (formData.userType === 'teacher') role = 'INSTRUCTOR';
+    else if (formData.userType === 'student') role = 'STUDENT';
+
+    const payload = {
+      username: formData.email,
+      email: formData.email,
+      full_name: formData.fullName,
+      password: formData.password,
+      role,
+      id: formData.id, // μοναδικό αναγνωριστικό (student_code ή άλλο)
+    };
+
+    try {
+      const response = await fetch('http://localhost:8080/api/user_service/institution/users', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + token,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (response.ok) {
+        setMessage('User created successfully!');
+        setFormData({ userType: '', fullName: '', email: '', id: '', password: '' });
+      } else {
+        setError(data.message || 'User creation failed');
+      }
+    } catch {
+      setError('Network error');
+    }
+  };
+
+  // Αλλαγή password
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setMessage('');
+    setError('');
+    if (!formData.email || !formData.password) {
+      setError('Email and new password required');
+      return;
+    }
+    try {
+      const response = await fetch('http://localhost:8080/api/user_service/institution/users/password', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + token,
+        },
+        body: JSON.stringify({
+          email: formData.email,
+          new_password: formData.password,
+        }),
+      });
+      const data = await response.json();
+      if (response.ok) {
+        setMessage('Password changed successfully!');
+        setFormData({ ...formData, password: '' });
+      } else {
+        setError(data.message || 'Password change failed');
+      }
+    } catch {
+      setError('Network error');
+    }
   };
 
   return (
@@ -35,98 +106,139 @@ export default function InstitutionUserManagement() {
           <div className="text-primary">Create New User Account</div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-          {/* New User Type dropdown */}
+        <form className="space-y-4 mt-4" onSubmit={handleCreateUser}>
           <div>
             <label className="text-secondary" htmlFor="userType">Type</label>
-            <div><select
-              id="userType"
-              name="userType"
-              value={formData.userType}
-              onChange={handleChange}
-              required
-              className="box-form"
-            >
-              <option value="">Select User Type</option>
-              <option value="institution_manager">Institution representative</option>
-              <option value="teacher">Teacher</option>
-              <option value="student">Student</option>
-            </select></div>
+            <div>
+              <select
+                id="userType"
+                name="userType"
+                value={formData.userType}
+                onChange={handleChange}
+                required
+                className="box-form"
+              >
+                <option value="">Select User Type</option>
+                <option value="institution_manager">Institution representative</option>
+                <option value="teacher">Teacher</option>
+                <option value="student">Student</option>
+              </select>
+            </div>
           </div>
-
           <div>
             <label className="text-secondary" htmlFor="fullName">Name</label>
-            <div><input
-              type="text"
-              id="fullName"
-              name="fullName"
-              value={formData.fullName}
-              onChange={handleChange}
-              required
-              className="box-form"
-              placeholder="User full name"
-            /></div>
+            <div>
+              <input
+                type="text"
+                id="fullName"
+                name="fullName"
+                value={formData.fullName}
+                onChange={handleChange}
+                required
+                className="box-form"
+                placeholder="User full name"
+              />
+            </div>
           </div>
-
-          
-
-         
-
-          <div>
-            <label className="text-secondary" htmlFor="password">Password</label>
-            <div><input
-              type="password"
-              id="password"
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              className="box-form"
-              placeholder="Enter password"
-            /></div>
-          </div>
-
           <div>
             <label className="text-secondary" htmlFor="email">Email</label>
-            <div><input
-              type="email"
-              id="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              required
-              className="box-form"
-              placeholder="user@example.com"
-            /></div>
+            <div>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
+                required
+                className="box-form"
+                placeholder="user@example.com"
+              />
+            </div>
           </div>
-
-
           <div>
             <label className="text-secondary" htmlFor="id">ID</label>
-            <div><input
-              type="text"
-              id="id"
-              name="id"
-              value={formData.email}
-              onChange={handleChange}
-              required
-              className="box-form"
-              placeholder="user@example.com"
-            /></div>
+            <div>
+              <input
+                type="text"
+                id="id"
+                name="id"
+                value={formData.id}
+                onChange={handleChange}
+                required
+                className="box-form"
+                placeholder="031xxxxx ή άλλο μοναδικό"
+              />
+            </div>
           </div>
-
+          <div>
+            <label className="text-secondary" htmlFor="password">Password</label>
+            <div>
+              <input
+                type="password"
+                id="password"
+                name="password"
+                value={formData.password}
+                onChange={handleChange}
+                required
+                className="box-form"
+                placeholder="Enter password"
+              />
+            </div>
+          </div>
           <button type="submit" className="btn-primary text-button">
             Create User
           </button>
+        </form>
 
+        <form className="space-y-4 mt-4" onSubmit={handleChangePassword}>
+          <div className="box-header">
+            <div className="text-primary">Change User Password</div>
+          </div>
+          <div>
+            <label className="text-secondary" htmlFor="email">Email</label>
+            <div>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
+                required
+                className="box-form"
+                placeholder="user@example.com"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="text-secondary" htmlFor="password">New Password</label>
+            <div>
+              <input
+                type="password"
+                id="new_password"
+                name="password"
+                value={formData.password}
+                onChange={handleChange}
+                required
+                className="box-form"
+                placeholder="Enter new password"
+              />
+            </div>
+          </div>
           <button type="submit" className="btn-primary text-button">
             Change Password
           </button>
         </form>
+
+        {(message || error) && (
+          <div className="mt-4">
+            {message && <div className="text-green-600">{message}</div>}
+            {error && <div className="text-red-600">{error}</div>}
+          </div>
+        )}
       </div>
       <div className="box-default">
         <div className="box-header">
-            <div className="text-primary">Message Area</div>
+          <div className="text-primary">Message Area</div>
         </div>
       </div>
     </div>

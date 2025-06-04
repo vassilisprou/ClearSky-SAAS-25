@@ -20,6 +20,9 @@ export default function MyGradesPage() {
   const [loading, setLoading] = useState(true);
   const [selectedGradeIdx, setSelectedGradeIdx] = useState(null);
   const [error, setError] = useState(null);
+  const [reviewIdx, setReviewIdx] = useState(null);
+  const [reviewText, setReviewText] = useState('');
+  const [reviewMessage, setReviewMessage] = useState('');
 
   const token = localStorage.getItem('token');
   const studentId = getStudentIdFromToken(token);
@@ -35,10 +38,11 @@ export default function MyGradesPage() {
     console.log("Token used for grades fetch:", token);
     fetch('http://localhost:8080/api/grading_service/student/grades', {
       method: 'GET',
-      headers: {
-        'Authorization': 'Bearer ' + token
-        // ΜΗΝ βάζεις 'Content-Type' για GET!
-      }
+      headers:
+        {
+          'Authorization': 'Bearer ' + token
+          // ΜΗΝ βάζεις 'Content-Type' για GET!
+        }
     })
       .then(async (res) => {
         if (!res.ok) {
@@ -128,6 +132,16 @@ export default function MyGradesPage() {
                     >
                       My Grade
                     </button>
+                    <button
+                      className="btn text-button ml-2"
+                      onClick={() => {
+                        setReviewIdx(idx);
+                        setReviewText('');
+                        setReviewMessage('');
+                      }}
+                    >
+                      Request Review
+                    </button>
                   </td>
                 </tr>
                 {selectedGradeIdx === idx && g.grade && (
@@ -153,6 +167,52 @@ export default function MyGradesPage() {
                           <div className="mt-2">
                             <strong>Remarks:</strong> {g.remarks}
                           </div>
+                        )}
+                        {/* Φόρμα αναθεώρησης */}
+                        {reviewIdx === idx && (
+                          <form
+                            onSubmit={async (e) => {
+                              e.preventDefault();
+                              setReviewMessage('');
+                              try {
+                                const res = await fetch('http://localhost:8080/api/review_service/reviews', {
+                                  method: 'POST',
+                                  headers: {
+                                    'Authorization': 'Bearer ' + token,
+                                    'Content-Type': 'application/json'
+                                  },
+                                  body: JSON.stringify({
+                                    course_code: g.course,
+                                    period: g.period,
+                                    reason: reviewText
+                                  })
+                                });
+                                if (res.ok) {
+                                  setReviewMessage('Review request submitted!');
+                                  setReviewIdx(null);
+                                } else {
+                                  const data = await res.json();
+                                  setReviewMessage(data.message || 'Failed to submit review request');
+                                }
+                              } catch {
+                                setReviewMessage('Network error');
+                              }
+                            }}
+                            className="mt-4"
+                          >
+                            <label className="text-secondary">Reason for review:</label>
+                            <textarea
+                              className="box-form w-full mt-2"
+                              value={reviewText}
+                              onChange={e => setReviewText(e.target.value)}
+                              required
+                              rows={2}
+                            />
+                            <button type="submit" className="btn-primary text-button mt-2">
+                              Submit Review Request
+                            </button>
+                            {reviewMessage && <div className="text-secondary mt-2">{reviewMessage}</div>}
+                          </form>
                         )}
                       </div>
                     </td>

@@ -11,22 +11,28 @@ export default function Register() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('STUDENT');
+  const [studentCode, setStudentCode] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setMessage('');
+    setError('');
+    const payload = { username, email, password, role };
+    if (role === 'STUDENT') payload.student_code = studentCode;
     try {
       const response = await fetch('http://localhost:8080/api/user_service/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, email, password, role }),
+        body: JSON.stringify(payload),
       });
       const data = await response.json();
       if (response.ok) {
         localStorage.setItem('token', data.token);
         localStorage.setItem('user_id', data.id);
-        alert('Registration successful!');
-
+        setMessage('Registration successful!');
         // Αυτόματο login: redirect ανάλογα με το ρόλο
         const decoded = jwtDecode(data.token);
         const userRole = decoded.role;
@@ -35,10 +41,10 @@ export default function Register() {
         else if (userRole === 'INSTITUTION_REP') navigate('/institutionaccounts');
         else navigate('/');
       } else {
-        alert(data.message || 'Registration failed');
+        setError(data.message || 'Registration failed');
       }
     } catch {
-      alert('Network error');
+      setError('Network error');
     }
   };
 
@@ -104,6 +110,21 @@ export default function Register() {
               <option value="INSTITUTION_REP">Institution Representative</option>
             </select>
           </div>
+          {role === 'STUDENT' && (
+            <div>
+              <label htmlFor="student_code" className="text-secondary">Student Code (Αριθμός Μητρώου)</label>
+              <br />
+              <input
+                id="student_code"
+                type="text"
+                required
+                value={studentCode}
+                onChange={e => setStudentCode(e.target.value)}
+                className="box-form"
+                placeholder="031xxxxx"
+              />
+            </div>
+          )}
           <div>
             <button type="submit" className="btn-primary text-button">
               Register
@@ -118,6 +139,18 @@ export default function Register() {
             </button>
           </div>
         </form>
+        {/* Message Area */}
+        {(message || error) && (
+          <div className="mt-4">
+            {message && <div className="text-green-600">{message}</div>}
+            {error && <div className="text-red-600">{error}</div>}
+          </div>
+        )}
+      </div>
+      <div className="box-default">
+        <div className="box-header">
+          <div className="text-primary">Message Area</div>
+        </div>
       </div>
     </div>
   );

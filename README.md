@@ -43,7 +43,22 @@
 Ανοίξτε το τερματικό και εκτελέστε την εντολή για να κλωνοποιήσετε το repository:
 ```bash
 git clone https://github.com/<username>/clearSKY.git
-
+```
 ### Βήμα 2: Πλογηθείτε στο project directory
+```bash
 cd saas25-40
+```
+### Βήμα 3: Εκτέλεση της Εφαρμογής με Docker Compose
+```bash
+docker compose up --build
+```
+
+### Βήμα 4:
+Μετά από αυτό μπορείτε να αποκτήσετε πρόσβαση στην εφαρμογή ανοίγοντας τον περιηγητή σας και πηγαίνοντας στη διεύθυνση:
+```bash
+http://localhost:3000
+```
+Αυτό θα ανοίξει το frontend της εφαρμογή.
+
+
 

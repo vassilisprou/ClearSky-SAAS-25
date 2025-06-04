@@ -5,7 +5,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Login from './pages/Login';
 import Register from './pages/Register';
 
-import InstitutionLogin from './pages/InstitutionLogin';
+import InstitutionRegister from './pages/InstitutionRegister';
 import InstitutionCredits from './pages/InstitutionCredits';
 import InstitutionAccounts from './pages/InstitutionAccounts';
 import InstitutionStatistics from './pages/InstitutionStatistics';
@@ -29,7 +29,7 @@ root.render(
         <Route path="/" element={<Login />} />
         <Route path="/register" element={<Register />} />
 
-        <Route path="/institution" element={<InstitutionLogin />} />
+        <Route path="/institution" element={<InstitutionRegister />} />
         <Route path="/institutioncredits" element={<InstitutionCredits />} />
         <Route path="/institutionaccounts" element={<InstitutionAccounts />} />
         <Route path="/institutionstatistics" element={<InstitutionStatistics />} />

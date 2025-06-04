@@ -285,6 +285,23 @@ def get_grade_for_course(current_user, course_code):
         "remarks": e.remarks
     } for e in entries]), 200
 
+@app.route('/courses/available', methods=['GET'])
+@token_required
+@roles_required("STUDENT")
+def get_available_courses(current_user):
+    # Βρες τα course_ids στα οποία είναι ήδη εγγεγραμμένος ο φοιτητής
+    enrolled = Enrollment.query.filter_by(student_id=current_user["id"]).with_entities(Enrollment.course_id).all()
+    enrolled_ids = [e.course_id for e in enrolled]
+    # Βρες όλα τα μαθήματα στα οποία ΔΕΝ είναι εγγεγραμμένος
+    courses = Course.query.filter(~Course.id.in_(enrolled_ids)).all()
+    return jsonify([{
+        "id": c.id,
+        "title": c.title,
+        "code": c.code,
+        "institution_id": c.institution_id,
+        "instructor_id": c.instructor_id
+    } for c in courses]), 200
+
 @app.route('/health', methods=['GET'])
 def health_check():
     return jsonify({"status": "healthy"}), 200

@@ -36,13 +36,14 @@
 ---
 
 ## Οδηγίες Εγκατάστασης και Εκτέλεσης με Docker
-
+Για την εφαρμογή είναι προαπαιτούμενο να υπάρχει εγκατεστημένο το docker στο υπολογιστή.
+Αν δε το διαθέτετε μπορείτε να το κατεβάσετε από εδώ : https://www.docker.com/products/docker-desktop/
 Ακολουθήστε τα παρακάτω βήματα για να εγκαταστήσετε και να εκτελέσετε την εφαρμογή χρησιμοποιώντας Docker:
 
 ### Βήμα 1: Κλωνοποιήστε το Repository
 Ανοίξτε το τερματικό και εκτελέστε την εντολή για να κλωνοποιήσετε το repository:
 ```bash
-git clone https://github.com/<username>/clearSKY.git
+git clone https://github.com/ntua/saas25-40.git
 ```
 ### Βήμα 2: Πλογηθείτε στο project directory
 ```bash
@@ -58,7 +59,7 @@ docker compose up --build
 ```bash
 http://localhost:3000
 ```
-Αυτό θα ανοίξει το frontend της εφαρμογή.
+Αυτό θα ανοίξει το frontend της εφαρμογη και θα μπορείτε να τη χειριστείτε κανονικά.
 
 
 

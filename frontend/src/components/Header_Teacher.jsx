@@ -42,7 +42,7 @@ export default function Header_Teacher() {
             Statistics
           </NavLink>
           <NavLink
-            to="/usermanagement"
+            to="/teachermanagement"
             className={({ isActive }) => "nav-button text-heading-md" + (isActive ? " active" : "")}
           >
             User Management

@@ -92,9 +92,7 @@ export default function ReviewRequestsPage() {
         </div>
 
         {loading ? (
-          <div className="text-secondary mt-4">Loading...</div>
-        ) : error ? (
-          <div className="text-red-600 mt-4">{error}</div>
+          <div className="p-4">Loading...</div>
         ) : (
           <table className="w-full mt-4 text-left border-collapse">
             <thead>
@@ -192,6 +190,12 @@ export default function ReviewRequestsPage() {
         <div className="box-header">
           <div className="text-primary">Message Area</div>
         </div>
+        {(error || success) && (
+          <div className="mt-4">
+            {error && <div className="text-red-600">{error}</div>}
+            {success && <div className="text-green-600">{success}</div>}
+          </div>
+        )}
       </div>
     </div>
   );

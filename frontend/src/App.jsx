@@ -2,12 +2,10 @@ import { useState } from 'react'
 import { Routes, Route } from 'react-router-dom';
 import reactLogo from './assets/react.svg'
 import viteLogo from '/vite.svg'
-import './index.css'  // Βεβαιώσου ότι αυτό είναι το αρχείο όπου έχεις το Tailwind directives
-import UserManagement from './pages/UserManagement';
+import './index.css'
 
-function App() {
+function Home() {
   const [count, setCount] = useState(0)
-
   return (
     <>
       <div className="flex justify-center gap-8 my-6">
@@ -33,11 +31,17 @@ function App() {
       <p className="text-center mt-10 text-gray-400">
         Click on the Vite and React logos to learn more
       </p>
-      <Routes>
-        <Route path="/usermanagement" element={<UserManagement />} />
-      </Routes>
     </>
-  )
+  );
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Home />} />
+      {/* Αν θέλεις, μπορείς να προσθέσεις εδώ routes για demo */}
+    </Routes>
+  );
 }
 
 export default App

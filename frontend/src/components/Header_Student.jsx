@@ -26,7 +26,7 @@ export default function Header_Student() {
             Statistics
           </NavLink>
         <NavLink 
-            to="/usermanagement" 
+            to="/studentmanagement" 
             className={({ isActive }) => "nav-button text-heading-md" + (isActive ? " active" : "")}
           >
             User Management

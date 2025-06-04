@@ -133,7 +133,7 @@ def create_app():
     @app.route('/users/<id>', methods=['PUT'])
     @token_required
     def update_user(current_user, id):
-        if current_user.id != id:
+        if str(current_user.id) != str(id):
             return jsonify({"message": "You can only update your own account"}), 403
         user = User.query.get(id)
         if not user:

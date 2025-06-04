@@ -22,6 +22,7 @@ export default function TeacherMyCourses() {
   const [selectedCourse, setSelectedCourse] = useState('');
   const [selectedPeriod, setSelectedPeriod] = useState('');
   const [error, setError] = useState(null);
+  const [message, setMessage] = useState(null);
 
   const token = localStorage.getItem('token');
   const instructorId = getUserIdFromToken(token);
@@ -72,8 +73,6 @@ export default function TeacherMyCourses() {
 
         {loading ? (
           <div className="p-4">Loading...</div>
-        ) : error ? (
-          <div className="p-4 text-red-600">{error}</div>
         ) : (
           <table className="w-full mt-4 text-left border-collapse">
             <thead>
@@ -144,10 +143,17 @@ export default function TeacherMyCourses() {
           </NavLink>
         </button>
       </div>
+      {/* Message Area */}
       <div className="box-default">
         <div className="box-header">
           <div className="text-primary">Message Area</div>
         </div>
+        {(error || message) && (
+          <div className="mt-4">
+            {error && <div className="text-red-600">{error}</div>}
+            {message && <div className="text-green-600">{message}</div>}
+          </div>
+        )}
       </div>
       {selectedCourse && selectedPeriod && (
         <div className="mt-6 flex gap-4">
@@ -167,8 +173,8 @@ export default function TeacherMyCourses() {
                 body: formData
               })
                 .then(res => res.json())
-                .then(data => alert(data.message || 'Grades uploaded!'))
-                .catch(() => alert('Upload failed'));
+                .then(data => setMessage(data.message || 'Grades uploaded!'))
+                .catch(() => setError('Upload failed'));
             }}
           >
             <input type="file" name="file" accept=".xlsx" required />

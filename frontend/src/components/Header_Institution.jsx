@@ -36,7 +36,7 @@ export default function Header_Institution() {
             Accounts
           </NavLink>
           <NavLink
-            to="/usermanagement"
+            to="/institutionmanagement"
             className={({ isActive }) => "nav-button text-heading-md" + (isActive ? " active" : "")}
           >
             User Management

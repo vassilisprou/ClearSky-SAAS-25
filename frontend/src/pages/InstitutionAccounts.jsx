@@ -34,17 +34,17 @@ export default function InstitutionUserManagement() {
     else if (formData.userType === 'teacher') role = 'INSTRUCTOR';
     else if (formData.userType === 'student') role = 'STUDENT';
 
+    // Μόνο για student βάζουμε student_code (id)
     const payload = {
       username: formData.email,
       email: formData.email,
-      full_name: formData.fullName,
       password: formData.password,
       role,
-      id: formData.id, // μοναδικό αναγνωριστικό (student_code ή άλλο)
+      ...(role === 'STUDENT' && { student_code: formData.id }),
     };
 
     try {
-      const response = await fetch('http://localhost:8080/api/user_service/institution/users', {
+      const response = await fetch('http://localhost:8080/api/user_service/register', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -155,21 +155,24 @@ export default function InstitutionUserManagement() {
               />
             </div>
           </div>
-          <div>
-            <label className="text-secondary" htmlFor="id">ID</label>
+          {/* Εμφανίζεται μόνο αν είναι student */}
+          {formData.userType === 'student' && (
             <div>
-              <input
-                type="text"
-                id="id"
-                name="id"
-                value={formData.id}
-                onChange={handleChange}
-                required
-                className="box-form"
-                placeholder="031xxxxx ή άλλο μοναδικό"
-              />
+              <label className="text-secondary" htmlFor="id">ID</label>
+              <div>
+                <input
+                  type="text"
+                  id="id"
+                  name="id"
+                  value={formData.id}
+                  onChange={handleChange}
+                  required
+                  className="box-form"
+                  placeholder="031xxxxx ή άλλο μοναδικό"
+                />
+              </div>
             </div>
-          </div>
+          )}
           <div>
             <label className="text-secondary" htmlFor="password">Password</label>
             <div>
@@ -228,18 +231,18 @@ export default function InstitutionUserManagement() {
             Change Password
           </button>
         </form>
+      </div>
 
+      <div className="box-default">
+        <div className="box-header">
+          <div className="text-primary">Message Area</div>
+        </div>
         {(message || error) && (
           <div className="mt-4">
             {message && <div className="text-green-600">{message}</div>}
             {error && <div className="text-red-600">{error}</div>}
           </div>
         )}
-      </div>
-      <div className="box-default">
-        <div className="box-header">
-          <div className="text-primary">Message Area</div>
-        </div>
       </div>
     </div>
   );

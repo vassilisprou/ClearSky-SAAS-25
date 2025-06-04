@@ -368,7 +368,12 @@ def get_students_for_course(current_user, course_code):
 
 def get_student_code(user_id):
     USER_SERVICE_URL = os.getenv("USER_SERVICE_URL", "http://user_service:8001")
-    resp = requests.get(f"{USER_SERVICE_URL}/users/{user_id}")
+    # Πάρε το Authorization header από το αρχικό request
+    auth_header = request.headers.get("Authorization")
+    headers = {}
+    if auth_header:
+        headers["Authorization"] = auth_header
+    resp = requests.get(f"{USER_SERVICE_URL}/users/{user_id}", headers=headers)
     if resp.status_code == 200:
         return resp.json().get("student_code")
     return None

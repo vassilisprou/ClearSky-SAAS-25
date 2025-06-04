@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { Routes, Route } from 'react-router-dom';
 import reactLogo from './assets/react.svg'
 import viteLogo from '/vite.svg'
 import './index.css'  // Βεβαιώσου ότι αυτό είναι το αρχείο όπου έχεις το Tailwind directives
+import UserManagement from './pages/UserManagement';
 
 function App() {
   const [count, setCount] = useState(0)
@@ -31,6 +33,9 @@ function App() {
       <p className="text-center mt-10 text-gray-400">
         Click on the Vite and React logos to learn more
       </p>
+      <Routes>
+        <Route path="/usermanagement" element={<UserManagement />} />
+      </Routes>
     </>
   )
 }

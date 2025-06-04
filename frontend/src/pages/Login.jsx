@@ -51,7 +51,6 @@ export default function Login() {
         <div className="box-header">
           <div className="text-primary">Please enter your credentials</div>
         </div>
-
         {/* Login Form */}
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
@@ -87,10 +86,7 @@ export default function Login() {
             />
           </div>
           <div>
-            <button
-              type="submit"
-              className="btn-primary text-button"
-            >
+            <button type="submit" className="btn-primary text-button">
               Login
             </button>
             <label className="text-secondary">or </label>
@@ -112,17 +108,17 @@ export default function Login() {
           </div>
         </form>
         {/* Message Area */}
+      </div>
+      <div className="box-default">
+        <div className="box-header">
+          <div className="text-primary">Message Area</div>
+        </div>
         {(message || error) && (
           <div className="mt-4">
             {message && <div className="text-green-600">{message}</div>}
             {error && <div className="text-red-600">{error}</div>}
           </div>
         )}
-      </div>
-      <div className="box-default">
-        <div className="box-header">
-          <div className="text-primary">Message Area</div>
-        </div>
       </div>
     </div>
   );

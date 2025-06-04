@@ -14,20 +14,25 @@ export default function Header_Student() {
       <div className="header-bar">
       <div className="header-nav">
       <NavLink 
-            to="http://localhost:5173/studentmygrades" 
+            to="/studentmygrades" 
             className={({ isActive }) => "nav-button text-heading-md" + (isActive ? " active" : "")}
           >
             My Grades
           </NavLink>
       <NavLink 
-            to="http://localhost:5173/studentstatistics" 
+            to="/studentstatistics" 
             className={({ isActive }) => "nav-button text-heading-md" + (isActive ? " active" : "")}
           >
             Statistics
           </NavLink>
-       
         <NavLink 
-            to="http://localhost:5173/" 
+            to="/usermanagement" 
+            className={({ isActive }) => "nav-button text-heading-md" + (isActive ? " active" : "")}
+          >
+            User Management
+          </NavLink>
+        <NavLink 
+            to="/" 
             className={({ isActive }) => "nav-button text-heading-md" + (isActive ? " active" : "")}
           >
             Disconnect

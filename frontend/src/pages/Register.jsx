@@ -139,18 +139,17 @@ export default function Register() {
             </button>
           </div>
         </form>
-        {/* Message Area */}
+      </div>
+      <div className="box-default">
+        <div className="box-header">
+          <div className="text-primary">Message Area</div>
+        </div>
         {(message || error) && (
           <div className="mt-4">
             {message && <div className="text-green-600">{message}</div>}
             {error && <div className="text-red-600">{error}</div>}
           </div>
         )}
-      </div>
-      <div className="box-default">
-        <div className="box-header">
-          <div className="text-primary">Message Area</div>
-        </div>
       </div>
     </div>
   );

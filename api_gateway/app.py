@@ -74,19 +74,26 @@ def proxy(service, path):
         headers = {}
         if request.headers.get("Authorization"):
             headers["Authorization"] = request.headers.get("Authorization")
-        # Μόνο για POST/PUT/DELETE στέλνεις Content-Type
-        if request.method in ['POST', 'PUT', 'DELETE'] and request.headers.get("Content-Type"):
-            headers["Content-Type"] = request.headers.get("Content-Type")
 
-        # Μόνο για POST/PUT/DELETE στέλνεις json body
+        # Αν είναι multipart/form-data, στείλε data και files
         if request.method in ['POST', 'PUT', 'DELETE']:
-            resp = requests.request(
-                method=request.method,
-                url=url,
-                headers=headers,
-                params=request.args,
-                json=request.get_json(silent=True),
-            )
+            if request.content_type and request.content_type.startswith('multipart/form-data'):
+                resp = requests.request(
+                    method=request.method,
+                    url=url,
+                    headers=headers,
+                    params=request.args,
+                    data=request.form,
+                    files=request.files
+                )
+            else:
+                resp = requests.request(
+                    method=request.method,
+                    url=url,
+                    headers=headers,
+                    params=request.args,
+                    json=request.get_json(silent=True),
+                )
         else:
             resp = requests.request(
                 method=request.method,

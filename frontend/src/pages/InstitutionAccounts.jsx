@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Header from '../components/Header_Institution';
 import '../components/boxStyles.css';
 import '../components/textStyles.css';
@@ -14,7 +14,18 @@ export default function InstitutionUserManagement() {
   });
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [institutions, setInstitutions] = useState([]);
+  const [selectedInstitution, setSelectedInstitution] = useState('');
+  const [associateMsg, setAssociateMsg] = useState('');
   const token = localStorage.getItem('token');
+
+  useEffect(() => {
+    fetch('http://localhost:8080/api/institution_service/institutions', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    })
+      .then(res => res.ok ? res.json() : [])
+      .then(data => setInstitutions(Array.isArray(data) ? data : []));
+  }, [token]);
 
   const handleChange = (e) => {
     setFormData({
@@ -94,6 +105,38 @@ export default function InstitutionUserManagement() {
       }
     } catch {
       setError('Network error');
+    }
+  };
+
+  // Συνάρτηση για συσχέτιση rep με institution
+  const handleAssociate = async () => {
+    setAssociateMsg('');
+    if (!selectedInstitution) {
+      setAssociateMsg('Please select an institution.');
+      return;
+    }
+    try {
+      // Πάρε το user_id του rep από το token
+      const userId = JSON.parse(atob(token.split('.')[1])).id;
+      const res = await fetch(
+        `http://localhost:8080/api/institution_service/institutions/${selectedInstitution}/representatives`,
+        {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ user_id: userId })
+        }
+      );
+      if (res.ok) {
+        setAssociateMsg('Successfully associated with institution!');
+      } else {
+        const data = await res.json();
+        setAssociateMsg(data.message || 'Association failed');
+      }
+    } catch {
+      setAssociateMsg('Network error');
     }
   };
 
@@ -231,6 +274,31 @@ export default function InstitutionUserManagement() {
             Change Password
           </button>
         </form>
+      </div>
+
+      {/* Dropdown για συσχέτιση rep με institution */}
+      <div className="box-default max-w-lg mx-auto mt-6">
+        <div className="box-header">
+          <div className="text-primary">Associate Yourself with Institution</div>
+        </div>
+        <div className="space-y-4 mt-4">
+          <select
+            className="box-form"
+            value={selectedInstitution}
+            onChange={e => setSelectedInstitution(e.target.value)}
+          >
+            <option value="">Select Institution</option>
+            {institutions.map(inst => (
+              <option key={inst.id} value={inst.id}>{inst.name}</option>
+            ))}
+          </select>
+          <button className="btn-primary text-button" onClick={handleAssociate}>
+            Associate
+          </button>
+          {associateMsg && (
+            <div className="mt-2 text-secondary">{associateMsg}</div>
+          )}
+        </div>
       </div>
 
       <div className="box-default">

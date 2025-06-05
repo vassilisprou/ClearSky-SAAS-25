@@ -37,7 +37,7 @@ export default function Register() {
         const decoded = jwtDecode(data.token);
         const userRole = decoded.role;
         if (userRole === 'STUDENT') navigate('/studentmygrades');
-        else if (userRole === 'TEACHER') navigate('/teachermycourses');
+        else if (userRole === 'INSTRUCTOR') navigate('/teachermycourses');
         else if (userRole === 'INSTITUTION_REP') navigate('/institutionaccounts');
         else navigate('/');
       } else {
@@ -106,7 +106,7 @@ export default function Register() {
               required
             >
               <option value="STUDENT">Student</option>
-              <option value="TEACHER">Teacher</option>
+              <option value="INSTRUCTOR">Teacher</option>
               <option value="INSTITUTION_REP">Institution Representative</option>
             </select>
           </div>

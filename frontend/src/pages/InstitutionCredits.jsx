@@ -10,6 +10,7 @@ export default function CreditsForm() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const token = localStorage.getItem('token');
+  const institutionId = JSON.parse(atob(token.split('.')[1])).institution_id;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -25,6 +26,7 @@ export default function CreditsForm() {
         body: JSON.stringify({
           credits_bought: Number(credits),
           method: method,
+          institution_id: institutionId,
         }),
       });
       const data = await response.json();

@@ -5,16 +5,16 @@ import '../components/textStyles.css';
 import '../components/buttonStyles.css';
 import { NavLink } from 'react-router-dom';
 
-// Helper to decode JWT and get instructor id
-function getUserIdFromToken(token) {
-  if (!token) return null;
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    return payload.id || payload.userId || localStorage.getItem('user_id');
-  } catch {
-    return localStorage.getItem('user_id');
-  }
-}
+// // Helper to decode JWT and get instructor id
+// function getUserIdFromToken(token) {
+//   if (!token) return null;
+//   try {
+//     const payload = JSON.parse(atob(token.split('.')[1]));
+//     return payload.id || payload.userId || localStorage.getItem('user_id');
+//   } catch {
+//     return localStorage.getItem('user_id');
+//   }
+// }
 
 export default function TeacherMyCourses() {
   const [courses, setCourses] = useState([]);
@@ -25,39 +25,18 @@ export default function TeacherMyCourses() {
   const [message, setMessage] = useState(null);
 
   const token = localStorage.getItem('token');
-  const instructorId = getUserIdFromToken(token);
 
   // Fetch instructor's courses on mount
   useEffect(() => {
-    if (!token || !instructorId) {
-      setError('Not authenticated');
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     fetch('http://localhost:8080/api/institution_service/instructor/courses', {
-      method: 'GET',
-      headers: {
-        Authorization: 'Bearer ' + token
-      }
+      headers: { 'Authorization': 'Bearer ' + token }
     })
-      .then(async (res) => {
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          throw new Error(data.message || 'Failed to fetch courses');
-        }
-        return res.json();
-      })
-      .then((data) => {
-        setCourses(Array.isArray(data) ? data : []);
-        setError(null);
-      })
-      .catch((err) => {
-        setCourses([]);
-        setError(err.message || 'Failed to fetch courses');
-      })
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(data => setCourses(Array.isArray(data) ? data : []))
+      .catch(() => setCourses([]))
       .finally(() => setLoading(false));
-  }, [token, instructorId]);
+  }, [token]);
 
   // Find selected course object
   const selectedCourseObj = courses.find((c) => c.name === selectedCourse);
@@ -148,12 +127,10 @@ export default function TeacherMyCourses() {
         <div className="box-header">
           <div className="text-primary">Message Area</div>
         </div>
-        {(error || message) && (
-          <div className="mt-4">
-            {error && <div className="text-red-600">{error}</div>}
-            {message && <div className="text-green-600">{message}</div>}
-          </div>
-        )}
+        <div className="mt-4">
+          {error && <div className="text-red-600">{error}</div>}
+          {message && <div className="text-green-600">{message}</div>}
+        </div>
       </div>
       {selectedCourse && selectedPeriod && (
         <div className="mt-6 flex gap-4">

@@ -47,22 +47,26 @@ export default function InstitutionForm() {
         console.error('Error loading institutions:', err);
       });
 
-    fetch('http://localhost:8080/api/user_service/instructors', {
-      method: 'GET',
-      headers: { 'Authorization': 'Bearer ' + token },
-    })
-      .then(res => {
-        if (!res.ok) throw new Error('Failed to fetch instructors');
-        return res.json();
+    const fetchInstructors = () => {
+      fetch('http://localhost:8080/api/user_service/instructors', {
+        method: 'GET',
+        headers: { 'Authorization': 'Bearer ' + token },
       })
-      .then(data => {
-        if (Array.isArray(data)) {
-          setInstructors(data);
-        }
-      })
-      .catch(err => {
-        console.error('Error loading instructors:', err);
-      });
+        .then(res => {
+          if (!res.ok) throw new Error('Failed to fetch instructors');
+          return res.json();
+        })
+        .then(data => {
+          if (Array.isArray(data)) {
+            setInstructors(data);
+          }
+        })
+        .catch(err => {
+          console.error('Error loading instructors:', err);
+        });
+    };
+
+    fetchInstructors();
   }, [token]);
 
   const handleChange = (e) => {

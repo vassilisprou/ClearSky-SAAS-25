@@ -17,6 +17,8 @@ export default function InitialGrades() {
 
   const token = localStorage.getItem('token');
 
+  console.log('TOKEN:', token);
+
   // Φέρε τα courses του instructor από το backend
   useEffect(() => {
     fetch('http://localhost:8080/api/institution_service/instructor/courses', {
@@ -47,10 +49,29 @@ export default function InitialGrades() {
       return;
     }
     setLoading(true);
+
+    // Πάρε instructor_id από το token
+    let instructorId = '';
+    try {
+      instructorId = JSON.parse(atob(token.split('.')[1])).id;
+    } catch {
+      setError('Invalid token');
+      setLoading(false);
+      return;
+    }
+
+    // Πάρε institution_id από το επιλεγμένο course
+    const selectedCourseObj = courses.find(c => c.code === formData.course);
+    const institutionId = selectedCourseObj ? selectedCourseObj.institution_id : '';
+
     const data = new FormData();
     data.append('file', file);
     data.append('course_code', formData.course);
     data.append('period', formData.period);
+    data.append('instructor_id', instructorId);
+    data.append('institution_id', institutionId);
+
+    console.log([...data.entries()]);
 
     try {
       const res = await fetch('http://localhost:8080/api/grading_service/grades/initial', {

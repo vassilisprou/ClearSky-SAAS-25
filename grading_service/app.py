@@ -119,7 +119,7 @@ def create_initial_grades(current_user):
 
     # create entries
     entries = [
-        GradeEntry(sheet_id=sheet.id, student_code=str(c), grade_value=float(v))
+        GradeEntry(sheet_id=sheet.id, student_code=str(c).zfill(8), grade_value=float(v))
         for c, v in zip(codes, values)
     ]
     db.session.bulk_save_objects(entries)
@@ -151,6 +151,11 @@ def create_initial_grades(current_user):
 @token_required
 @roles_required("INSTRUCTOR")
 def create_final_grades(current_user):
+    print("DEBUG: request.files:", request.files, file=sys.stderr)
+    print("DEBUG: request.form:", request.form, file=sys.stderr)
+    print("DEBUG: course_code:", request.form.get('course_code'), file=sys.stderr)
+    print("DEBUG: instructor_id:", request.form.get('instructor_id'), file=sys.stderr)
+    print("DEBUG: institution_id:", request.form.get('institution_id'), file=sys.stderr)
     if 'file' not in request.files or not request.form.get('course_code') or not request.form.get('instructor_id'):
         return jsonify({"message": "Missing required fields"}), 400
 
@@ -200,7 +205,7 @@ def create_final_grades(current_user):
 
     # create entries
     entries = [
-        GradeEntry(sheet_id=sheet.id, student_code=str(c), grade_value=float(v))
+        GradeEntry(sheet_id=sheet.id, student_code=str(c).zfill(8), grade_value=float(v))
         for c, v in zip(codes, values)
     ]
     db.session.bulk_save_objects(entries)
@@ -324,11 +329,13 @@ def get_student_courses(current_user):
 @token_required
 @roles_required("STUDENT")
 def get_student_grades(current_user):
-    # Πάρε το student_code από το user_service
+    print("current_user:", current_user, file=sys.stderr)
     student_code = get_student_code(current_user["id"])
+    print("student_code from user_service:", student_code, file=sys.stderr)
     if not student_code:
         return jsonify({"message": "Student code not found"}), 404
     entries = GradeEntry.query.filter_by(student_code=student_code).all()
+    print("GradeEntry found:", entries, file=sys.stderr)
     result = []
     for e in entries:
         sheet = GradeSheet.query.get(e.sheet_id)
@@ -339,6 +346,7 @@ def get_student_grades(current_user):
             "grade_value": e.grade_value,
             "remarks": e.remarks
         })
+    print("Result to return:", result, file=sys.stderr)
     return jsonify(result), 200
 
 @app.route('/health', methods=['GET'])

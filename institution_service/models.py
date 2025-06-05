@@ -7,8 +7,9 @@ class Institution(db.Model):
     __tablename__ = "institutions"
     id              = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     name            = db.Column(db.String(120), nullable=False)
-    address         = db.Column(db.String(200), nullable=False)
+    address         = db.Column(db.String(255), nullable=False)  # Increased length to 255
     contact_email   = db.Column(db.String(120), nullable=False, unique=True)
+    balance         = db.Column(db.Float, default=0)  # Added balance column
 
 class CreditBalance(db.Model):
     __tablename__ = "credit_balances"

@@ -3,6 +3,7 @@ import Header from '../components/Header_Institution';
 import '../components/boxStyles.css';
 import '../components/textStyles.css';
 import '../components/buttonStyles.css';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts';
 
 export default function InstitutionStatistics() {
   const [courses, setCourses] = useState([]);
@@ -50,7 +51,7 @@ export default function InstitutionStatistics() {
       });
       const data = await res.json();
       if (res.ok) {
-        setStats(data.overall_stats);
+        setStats(data.overall_stats || data);
       } else {
         setError(data.message || 'Could not fetch statistics');
       }
@@ -61,9 +62,12 @@ export default function InstitutionStatistics() {
     }
   };
 
-  // Βρες τις περιόδους για το επιλεγμένο μάθημα (αν υπάρχουν)
   const periods = selectedCourse
     ? (courses.find(c => c.code === selectedCourse)?.periods || ['Χειμερινό', 'Εαρινό'])
+    : [];
+
+  const distributionData = stats?.distribution
+    ? Object.entries(stats.distribution).map(([grade, count]) => ({ grade, count }))
     : [];
 
   return (
@@ -72,7 +76,7 @@ export default function InstitutionStatistics() {
 
       <div className="box-default max-w-4xl mx-auto mt-6">
         <div className="box-header">
-          <div className="text-primary">Available Course Statistics</div>
+          <div className="text-primary">Course Statistics</div>
         </div>
 
         <form className="space-y-4 mt-4" onSubmit={e => { e.preventDefault(); handleShowStats(); }}>
@@ -121,26 +125,24 @@ export default function InstitutionStatistics() {
 
         {stats && (
           <div className="mt-8">
-            <div className="text-heading-md text-primary mb-2">Statistics</div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="box-default">
-                <div className="text-secondary">Average</div>
-                <div className="text-primary text-2xl">{stats.avg?.toFixed(2)}</div>
-              </div>
-              <div className="box-default">
-                <div className="text-secondary">Median</div>
-                <div className="text-primary text-2xl">{stats.median?.toFixed(2)}</div>
-              </div>
-              <div className="box-default">
-                <div className="text-secondary">Distribution</div>
-                <div className="text-primary text-sm">
-                  {stats.distribution &&
-                    Object.entries(stats.distribution).map(([grade, count]) => (
-                      <div key={grade}>{grade}: {count}</div>
-                    ))}
-                </div>
-              </div>
+            <div className="text-primary mb-2">
+              Grade Distribution {stats.avg !== undefined && stats.avg !== null && (
+                <span className="ml-4 text-secondary">(Average: {stats.avg.toFixed(2)})</span>
+              )}
             </div>
+            {distributionData.length > 0 ? (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={distributionData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="grade" />
+                  <YAxis allowDecimals={false} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#8884d8" />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="text-secondary mt-4">No distribution data available.</div>
+            )}
           </div>
         )}
       </div>

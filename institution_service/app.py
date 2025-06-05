@@ -140,19 +140,16 @@ def update_institution(current_user, institution_id):
 
 @app.route('/institutions/<institution_id>/balance/add', methods=['POST'])
 @token_required
-@roles_required("INSTITUTION_REP", "INSTRUCTOR")
-def add_credits(current_user, institution_id):
+@roles_required("INSTITUTION_REP")
+def add_balance(current_user, institution_id):
     data = request.get_json()
-    amount = data.get('amount', 0)
-
-    balance = CreditBalance.query.filter_by(institution_id=institution_id).first()
-    if not balance:
+    amount = data.get('amount')
+    institution = Institution.query.get(institution_id)
+    if not institution:
         return jsonify({"message": "Institution not found"}), 404
-
-    balance.available_credits += amount
+    institution.balance += float(amount)
     db.session.commit()
-
-    return jsonify({"available_credits": balance.available_credits}), 200
+    return jsonify({"message": "Balance updated", "balance": institution.balance}), 200
 
 @app.route('/institutions/<institution_id>/balance/deduct', methods=['POST'])
 @token_required
@@ -205,6 +202,13 @@ def get_representatives(current_user, institution_id):
         "user_id": rep.user_id
     } for rep in representatives]), 200
 
+@app.route('/representatives/<user_id>', methods=['GET'])
+def get_representative_by_user(user_id):
+    rep = Representative.query.filter_by(user_id=user_id).first()
+    if not rep:
+        return jsonify({"message": "Representative not found"}), 404
+    return jsonify({"institution_id": rep.institution_id}), 200
+
 @app.route('/courses', methods=['GET'])
 @token_required
 def get_courses(current_user):
@@ -231,6 +235,29 @@ def create_course(current_user):
     )
     db.session.add(course)
     db.session.commit()
+
+    # --- ΝΕΟ: Δημιουργία course και στο grading_service ---
+    try:
+        grading_url = "http://grading_service:8004/courses"  # άλλαξε το port αν χρειάζεται
+        grading_payload = {
+            "title": course.title,
+            "code": course.code,
+            "institution_id": course.institution_id,
+            "instructor_id": course.instructor_id,
+            "periods": course.periods
+        }
+        headers = {
+            "Authorization": request.headers.get("Authorization"),
+            "Content-Type": "application/json"
+        }
+        resp = requests.post(grading_url, json=grading_payload, headers=headers, timeout=5)
+        # Optional: έλεγξε αν απέτυχε
+        if resp.status_code not in (200, 201):
+            print("Warning: Could not create course in grading_service:", resp.text)
+    except Exception as e:
+        print("Error creating course in grading_service:", e)
+    # ------------------------------------------------------
+
     return jsonify({
         "id": course.id,
         "title": course.title,

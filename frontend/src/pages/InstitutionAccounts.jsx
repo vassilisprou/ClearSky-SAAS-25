@@ -130,7 +130,11 @@ export default function InstitutionUserManagement() {
         }
       );
       if (res.ok) {
-        setAssociateMsg('Successfully associated with institution!');
+        setAssociateMsg('Successfully associated with institution! Please login again.');
+        // Redirect to login page after short delay
+        setTimeout(() => {
+          window.location.href = "/";
+        }, 1500); // 1.5 seconds delay for user to see the message
       } else {
         const data = await res.json();
         setAssociateMsg(data.message || 'Association failed');
@@ -282,22 +286,29 @@ export default function InstitutionUserManagement() {
           <div className="text-primary">Associate Yourself with Institution</div>
         </div>
         <div className="space-y-4 mt-4">
-          <select
-            className="box-form"
-            value={selectedInstitution}
-            onChange={e => setSelectedInstitution(e.target.value)}
-          >
-            <option value="">Select Institution</option>
-            {institutions.map(inst => (
-              <option key={inst.id} value={inst.id}>{inst.name}</option>
-            ))}
-          </select>
+          <label className="text-secondary" htmlFor="associate_institution">
+            Institution
+          </label>
+          <div>
+            <select
+              name="associate_institution"
+              id="associate_institution"
+              value={selectedInstitution}
+              onChange={e => setSelectedInstitution(e.target.value)}
+              required
+              className="box-form"
+            >
+              <option value="">Institution</option>
+              {institutions.map(inst => (
+                <option key={inst.id} value={inst.id}>
+                  {inst.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <button className="btn-primary text-button" onClick={handleAssociate}>
             Associate
           </button>
-          {associateMsg && (
-            <div className="mt-2 text-secondary">{associateMsg}</div>
-          )}
         </div>
       </div>
 
@@ -305,10 +316,19 @@ export default function InstitutionUserManagement() {
         <div className="box-header">
           <div className="text-primary">Message Area</div>
         </div>
-        {(message || error) && (
+        {(message || error || associateMsg) && (
           <div className="mt-4">
-            {message && <div className="text-green-600">{message}</div>}
-            {error && <div className="text-red-600">{error}</div>}
+            {message && (
+              <div className="text-green-600 font-semibold">{message}</div>
+            )}
+            {error && (
+              <div className="text-red-600 font-semibold">{error}</div>
+            )}
+            {associateMsg && (
+              <div className={associateMsg.toLowerCase().includes('success') ? "text-green-600 font-semibold" : "text-red-600 font-semibold"}>
+                {associateMsg}
+              </div>
+            )}
           </div>
         )}
       </div>

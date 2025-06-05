@@ -9,6 +9,7 @@ export default function CreditsForm() {
   const [method, setMethod] = useState('card');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [purchase, setPurchase] = useState(null);
   const token = localStorage.getItem('token');
   const institutionId = JSON.parse(atob(token.split('.')[1])).institution_id;
 
@@ -16,6 +17,11 @@ export default function CreditsForm() {
     e.preventDefault();
     setMessage('');
     setError('');
+    setPurchase(null);
+    if (!institutionId) {
+      setError('You are not associated with an institution.');
+      return;
+    }
     try {
       const response = await fetch('http://localhost:8080/api/credit_service/purchases', {
         method: 'POST',
@@ -27,12 +33,14 @@ export default function CreditsForm() {
           credits_bought: Number(credits),
           method: method,
           institution_id: institutionId,
+          amount_paid: Number(credits),
         }),
       });
       const data = await response.json();
       if (response.ok) {
         setMessage('Credits purchase request submitted! Complete payment to activate credits.');
         setCredits('');
+        setPurchase(data);
       } else {
         setError(data.message || 'Purchase failed');
       }
@@ -82,10 +90,9 @@ export default function CreditsForm() {
             Purchase
           </button>
         </form>
-        {(message || error) && (
+        {purchase && (
           <div className="mt-4">
-            {message && <div className="text-green-600">{message}</div>}
-            {error && <div className="text-red-600">{error}</div>}
+            <PurchaseActions purchase={purchase} />
           </div>
         )}
       </div>
@@ -93,7 +100,70 @@ export default function CreditsForm() {
         <div className="box-header">
           <div className="text-primary">Message Area</div>
         </div>
+        {(message || error) && (
+          <div className="mt-4">
+            {message && (
+              <div className="text-green-600 font-semibold">{message}</div>
+            )}
+            {error && (
+              <div className="text-red-600 font-semibold">{error}</div>
+            )}
+          </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+function PurchaseActions({ purchase }) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const token = localStorage.getItem('token');
+
+  const handleCompletePayment = async () => {
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    try {
+      const res = await fetch(
+        `http://localhost:8080/api/credit_service/purchases/${purchase.id}/complete`,
+        {
+          method: 'PUT',
+          headers: {
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+      const data = await res.json();
+      if (res.ok) {
+        setSuccess('Payment completed!');
+        // Optionally refresh purchase info here
+      } else {
+        setError(data.message || 'Failed to complete payment');
+      }
+    } catch {
+      setError('Network error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div>
+      {purchase.status !== 'COMPLETED' && (
+        <button
+          className="btn btn-success"
+          style={{ backgroundColor: 'green', color: 'white', padding: '8px 16px', borderRadius: 4, border: 'none', marginTop: 8 }}
+          onClick={handleCompletePayment}
+          disabled={loading}
+        >
+          {loading ? 'Processing...' : 'Complete Payment'}
+        </button>
+      )}
+      {success && <div style={{ color: 'green', marginTop: 8 }}>{success}</div>}
+      {error && <div style={{ color: 'red', marginTop: 8 }}>{error}</div>}
     </div>
   );
 }

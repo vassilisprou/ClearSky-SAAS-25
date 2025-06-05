@@ -6,6 +6,7 @@ import datetime
 from functools import wraps
 from dotenv import load_dotenv
 import os
+import requests
 
 db = SQLAlchemy()
 
@@ -25,6 +26,11 @@ class User(db.Model):
             "student_code": self.student_code,
             "role": self.role
         }
+
+class Representative(db.Model):
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    institution_id = db.Column(db.Integer, nullable=False)
 
 # Load environment variables from .env
 load_dotenv()
@@ -107,8 +113,22 @@ def create_app():
         user = User.query.filter_by(username=data['username']).first()
         if not user or not check_password_hash(user.password, data['password']):
             return jsonify({"message": "Invalid username or password"}), 401
+        token_payload = {'id': user.id, 'role': user.role, 'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=2)}
+        if user.role == "INSTITUTION_REP":
+            # Κάνε API call στο institution_service για να βρεις το institution_id
+            try:
+                resp = requests.get(
+                    f"http://institution_service:8002/representatives/{user.id}",
+                    timeout=2
+                )
+                if resp.ok:
+                    institution_id = resp.json().get("institution_id")
+                    if institution_id:
+                        token_payload['institution_id'] = institution_id
+            except Exception as e:
+                print("Institution service error:", e)
         token = jwt.encode(
-            {'id': user.id, 'role': user.role, 'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=2)},
+            token_payload,
             app.config['SECRET_KEY'],
             algorithm="HS256"
         )

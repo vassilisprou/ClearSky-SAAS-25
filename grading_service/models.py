@@ -33,6 +33,14 @@ class Enrollment(db.Model):
     student_id = db.Column(db.String(36), nullable=False)
     course_id = db.Column(db.String(36), nullable=False)
 
+class Course(db.Model):
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    title = db.Column(db.String(120), nullable=False)
+    code = db.Column(db.String(20), unique=True, nullable=False)
+    institution_id = db.Column(db.Integer, nullable=False)
+    instructor_id = db.Column(db.Integer)
+    periods = db.Column(db.PickleType, default=["Χειμερινό", "Εαρινό"])
+
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///data.db'  # ή το δικό σου connection string
 app.config['SECRET_KEY'] = 'your_secret_key'  # ή από .env

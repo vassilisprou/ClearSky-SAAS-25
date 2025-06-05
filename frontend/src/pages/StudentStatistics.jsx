@@ -1,89 +1,149 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Header from '../components/Header_Student';
 import '../components/boxStyles.css';
 import '../components/textStyles.css';
 import '../components/buttonStyles.css';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts';
 
-export default function CourseStatistics() {
+export default function StudentStatistics() {
   const [courses, setCourses] = useState([]);
   const [selectedCourse, setSelectedCourse] = useState('');
+  const [selectedPeriod, setSelectedPeriod] = useState('');
   const [stats, setStats] = useState(null);
-  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const token = localStorage.getItem('token');
 
-  // Φέρε τα courses του φοιτητή όταν φορτώνει η σελίδα
-  React.useEffect(() => {
-    const token = localStorage.getItem('token');
-    fetch('http://localhost:8080/api/grading_service/student/courses', {
+  // Φέρε όλα τα διαθέσιμα courses (όχι instructor μόνο)
+  useEffect(() => {
+    fetch('http://localhost:8080/api/grading_service/courses', {
       headers: { 'Authorization': 'Bearer ' + token }
     })
-      .then(res => res.json())
-      .then(data => setCourses(data))
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(data => setCourses(Array.isArray(data) ? data : []))
       .catch(() => setCourses([]));
-  }, []);
+  }, [token]);
 
   const handleCourseChange = (e) => {
     setSelectedCourse(e.target.value);
+    setSelectedPeriod('');
     setStats(null);
-    setMessage('');
+    setError('');
   };
 
-  const handleShowStatistics = async () => {
-    if (!selectedCourse) return;
-    const token = localStorage.getItem('token');
+  const handlePeriodChange = (e) => {
+    setSelectedPeriod(e.target.value);
+    setStats(null);
+    setError('');
+  };
+
+  const handleShowStats = async () => {
+    if (!selectedCourse) {
+      setError('Please select a course.');
+      return;
+    }
+    setLoading(true);
+    setStats(null);
+    setError('');
     try {
-      const res = await fetch(`http://localhost:8080/api/grading_service/grades/stats/${selectedCourse}`, {
+      const url = `http://localhost:8080/api/grading_service/grades/stats/${selectedCourse}`;
+      const res = await fetch(url, {
         headers: { 'Authorization': 'Bearer ' + token }
       });
+      const data = await res.json();
       if (res.ok) {
-        const data = await res.json();
-        setStats(data);
-        setMessage('');
+        setStats(data.overall_stats || data);
       } else {
-        setStats(null);
-        setMessage('No statistics found for this course.');
+        setError(data.message || 'Could not fetch statistics');
       }
     } catch {
-      setStats(null);
-      setMessage('Error fetching statistics.');
+      setError('Network error');
+    } finally {
+      setLoading(false);
     }
   };
+
+  const periods = selectedCourse
+    ? (courses.find(c => c.code === selectedCourse)?.periods || ['Χειμερινό', 'Εαρινό'])
+    : [];
+
+  const distributionData = stats?.distribution
+    ? Object.entries(stats.distribution).map(([grade, count]) => ({ grade, count }))
+    : [];
 
   return (
     <div className="min-h-screen bg-gray-100 px-4 py-8">
       <Header />
+
       <div className="box-default max-w-4xl mx-auto mt-6">
         <div className="box-header">
           <div className="text-primary">Course Statistics</div>
         </div>
-        <div className="mt-4">
-          <label className="text-secondary">Select Course:</label>
-          <select
-            value={selectedCourse}
-            onChange={handleCourseChange}
-            className="box-form w-full"
-          >
-            <option value="">Select a Course</option>
-            {courses.map((course, idx) => (
-              <option key={idx} value={course}>{course}</option>
-            ))}
-          </select>
-        </div>
-        <button
-          type="button"
-          className="btn-primary text-button mt-6"
-          onClick={handleShowStatistics}
-          disabled={!selectedCourse}
-        >
-          Show Statistics
-        </button>
-        {message && <div className="text-red-600 mt-4">{message}</div>}
+
+        <form className="space-y-4 mt-4" onSubmit={e => { e.preventDefault(); handleShowStats(); }}>
+          <div className="flex gap-4">
+            <div className="flex-1">
+              <label htmlFor="course" className="text-secondary">Course</label>
+              <select
+                name="course"
+                id="course"
+                value={selectedCourse}
+                onChange={handleCourseChange}
+                required
+                className="box-form w-full"
+              >
+                <option value="">Select Course</option>
+                {courses.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.title} ({c.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex-1">
+              <label htmlFor="period" className="text-secondary">Period</label>
+              <select
+                name="period"
+                id="period"
+                value={selectedPeriod}
+                onChange={handlePeriodChange}
+                className="box-form w-full"
+                disabled={!selectedCourse}
+              >
+                <option value="">Select Period</option>
+                {periods.map((period, idx) => (
+                  <option key={idx} value={period}>{period}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <button type="submit" className="btn-primary text-button mt-4" disabled={loading}>
+            {loading ? 'Loading...' : 'Show Statistics'}
+          </button>
+        </form>
+
+        {error && <div className="text-red-600 mt-4">{error}</div>}
+
         {stats && (
-          <div className="mt-6">
-            <div className="text-secondary">Mean: {stats.mean}</div>
-            <div className="text-secondary">Median: {stats.median}</div>
-            <div className="text-secondary">Min: {stats.min}</div>
-            <div className="text-secondary">Max: {stats.max}</div>
-            {/* Μπορείς να προσθέσεις και άλλα στατιστικά */}
+          <div className="mt-8">
+            <div className="text-primary mb-2">
+              Grade Distribution {stats.avg !== undefined && stats.avg !== null && (
+                <span className="ml-4 text-secondary">(Average: {stats.avg.toFixed(2)})</span>
+              )}
+            </div>
+            {distributionData.length > 0 ? (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={distributionData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="grade" />
+                  <YAxis allowDecimals={false} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#8884d8" />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="text-secondary mt-4">No distribution data available.</div>
+            )}
           </div>
         )}
       </div>

@@ -4,6 +4,7 @@ import '../components/boxStyles.css';
 import '../components/textStyles.css';
 import '../components/buttonStyles.css';
 import { NavLink } from 'react-router-dom';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts';
 
 export default function TeacherStatistics() {
   const [courses, setCourses] = useState([]);
@@ -67,6 +68,11 @@ export default function TeacherStatistics() {
     ? (courses.find(c => c.code === selectedCourse)?.periods || ['Χειμερινό', 'Εαρινό'])
     : [];
 
+  // Prepare data for distribution chart
+  const distributionData = stats?.distribution
+    ? Object.entries(stats.distribution).map(([grade, count]) => ({ grade, count }))
+    : [];
+
   return (
     <div className="min-h-screen bg-gray-100 px-4 py-8">
       <Header />
@@ -122,39 +128,37 @@ export default function TeacherStatistics() {
 
         {stats && (
           <div className="mt-8">
-            <div className="text-heading-md text-primary mb-2">Statistics</div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="box-default">
-                <div className="text-secondary">Average</div>
-                <div className="text-primary text-2xl">{stats.avg?.toFixed(2)}</div>
-              </div>
-              <div className="box-default">
-                <div className="text-secondary">Median</div>
-                <div className="text-primary text-2xl">{stats.median?.toFixed(2)}</div>
-              </div>
-              <div className="box-default">
-                <div className="text-secondary">Distribution</div>
-                <div className="text-primary text-sm">
-                  {stats.distribution &&
-                    Object.entries(stats.distribution).map(([grade, count]) => (
-                      <div key={grade}>{grade}: {count}</div>
-                    ))}
-                </div>
-              </div>
+            <div className="text-primary mb-2">
+              Grade Distribution {stats.avg !== undefined && stats.avg !== null && (
+                <span className="ml-4 text-secondary">(Average: {stats.avg.toFixed(2)})</span>
+              )}
             </div>
+            {distributionData.length > 0 ? (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={distributionData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="grade" />
+                  <YAxis allowDecimals={false} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#8884d8" />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="text-secondary mt-4">No distribution data available.</div>
+            )}
           </div>
         )}
       </div>
       <div>
-      <button className="btn-secondary text-button">
-        <NavLink 
-            to="http://localhost:5173/teachermycourses" 
-            className={({ isActive }) => "nav-button text-heading-md" + (isActive ? " active" : "")}
-          >
-           Courses
+        <button className="btn-secondary text-button">
+          <NavLink 
+              to="http://localhost:5173/teachermycourses" 
+              className={({ isActive }) => "nav-button text-heading-md" + (isActive ? " active" : "")}
+            >
+            Courses
           </NavLink>
-          </button>
-    </div>
+        </button>
+      </div>
       <div className="box-default">
         <div className="box-header">
           <div className="text-primary">Message Area</div>

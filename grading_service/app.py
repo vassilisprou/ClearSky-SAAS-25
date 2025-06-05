@@ -374,6 +374,33 @@ def get_students_for_course(current_user, course_code):
         student_ids.update([e.student_code for e in entries])
     return jsonify(list(student_ids)), 200
 
+@app.route('/courses', methods=['POST'])
+@token_required
+@roles_required("INSTITUTION_REP", "INSTRUCTOR")
+def create_course(current_user):
+    data = request.get_json()
+    # Έλεγξε αν υπάρχει ήδη course με αυτό το code
+    from models import Course  # αν δεν έχεις ήδη κάνει import
+    if Course.query.filter_by(code=data['code']).first():
+        return jsonify({"message": "Course already exists"}), 400
+    course = Course(
+        title=data['title'],
+        code=data['code'],
+        institution_id=data['institution_id'],
+        instructor_id=data.get('instructor_id'),
+        periods=data.get('periods', ["Χειμερινό", "Εαρινό"])
+    )
+    db.session.add(course)
+    db.session.commit()
+    return jsonify({
+        "id": course.id,
+        "title": course.title,
+        "code": course.code,
+        "institution_id": course.institution_id,
+        "instructor_id": course.instructor_id,
+        "periods": course.periods
+    }), 201
+
 def get_student_code(user_id):
     USER_SERVICE_URL = os.getenv("USER_SERVICE_URL", "http://user_service:8001")
     # Πάρε το Authorization header από το αρχικό request

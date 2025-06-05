@@ -1,5 +1,6 @@
 from flask import Flask, request, jsonify
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy.exc import IntegrityError
 from functools import wraps
 from dotenv import load_dotenv
 import jwt
@@ -55,28 +56,49 @@ def roles_required(*roles):
 # Endpoints
 @app.route('/institutions', methods=['POST'])
 @token_required
-@roles_required("INSTITUTION_REP")
+@roles_required("INSTITUTION_REP", "ADMIN")
 def create_institution(current_user):
     data = request.get_json()
-    new_institution = Institution(
-        name=data['name'],
-        address=data['address'],
-        contact_email=data['contact_email']
+    new_inst = Institution(
+        id=data.get("id"),
+        name=data["name"],
+        address=data["address"],
+        contact_email=data["contact_email"]
     )
-    db.session.add(new_institution)
-    db.session.commit()
-
-    # Initialize CreditBalance
-    new_balance = CreditBalance(institution_id=new_institution.id, available_credits=0)
-    db.session.add(new_balance)
-    db.session.commit()
+    db.session.add(new_inst)
+    try:
+        db.session.commit()
+    except IntegrityError as e:
+        db.session.rollback()
+        return jsonify({"message": "The name or email are already taken"}), 400
 
     return jsonify({
-        "id": new_institution.id,
-        "name": new_institution.name,
-        "address": new_institution.address,
-        "contact_email": new_institution.contact_email
+        "id": new_inst.id,
+        "name": new_inst.name,
+        "address": new_inst.address,
+        "contact_email": new_inst.contact_email
     }), 201
+
+@app.route('/institutions', methods=['GET'])
+@token_required
+@roles_required("INSTITUTION_REP", "INSTRUCTOR")
+def get_institutions(current_user):
+    institutions = Institution.query.all()
+    if not institutions:
+        return jsonify({"message": "No institutions found"}), 404
+
+    result = []
+    for institution in institutions:
+        balance = CreditBalance.query.filter_by(institution_id=institution.id).first()
+        result.append({
+            "id": institution.id,
+            "name": institution.name,
+            "address": institution.address,
+            "contact_email": institution.contact_email,
+            "available_credits": balance.available_credits if balance else 0
+        })
+
+    return jsonify(result), 200
 
 @app.route('/institutions/<institution_id>', methods=['GET'])
 @token_required

@@ -100,6 +100,21 @@ def get_institutions(current_user):
 
     return jsonify(result), 200
 
+@app.route('/institutions/public', methods=['GET'])
+def get_institutions_public():
+    institutions = Institution.query.all()
+    result = []
+    for institution in institutions:
+        balance = CreditBalance.query.filter_by(institution_id=institution.id).first()
+        result.append({
+            "id": institution.id,
+            "name": institution.name,
+            "address": institution.address,
+            "contact_email": institution.contact_email,
+            "available_credits": balance.available_credits if balance else 0
+        })
+    return jsonify(result), 200
+
 @app.route('/institutions/<institution_id>', methods=['GET'])
 @token_required
 @roles_required("INSTITUTION_REP", "INSTRUCTOR")
@@ -357,6 +372,30 @@ def get_available_courses(current_user):
 @roles_required("INSTRUCTOR")
 def get_instructor_courses(current_user):
     courses = Course.query.filter_by(instructor_id=current_user["id"]).all()
+    return jsonify([{
+        "id": c.id,
+        "title": c.title,
+        "code": c.code,
+        "institution_id": c.institution_id,
+        "instructor_id": c.instructor_id,
+        "periods": c.periods if hasattr(c, "periods") and c.periods else ["Χειμερινό", "Εαρινό"]
+    } for c in courses]), 200
+
+@app.route('/institution/courses', methods=['GET'])
+@token_required
+@roles_required("STUDENT", "INSTRUCTOR", "INSTITUTION_REP")
+def get_institution_courses(current_user):
+    institution_id = current_user.get("institution_id")
+    if not institution_id:
+        # Βρες το institution από το πρώτο course που είναι εγγεγραμμένος ο φοιτητής
+        enrollment = Enrollment.query.filter_by(student_id=current_user["id"]).first()
+        if not enrollment:
+            return jsonify({"message": "No institution found for user"}), 400
+        course = Course.query.get(enrollment.course_id)
+        if not course:
+            return jsonify({"message": "No course found for enrollment"}), 400
+        institution_id = course.institution_id
+    courses = Course.query.filter_by(institution_id=institution_id).all()
     return jsonify([{
         "id": c.id,
         "title": c.title,

@@ -20,6 +20,7 @@ export default function ReviewRequestsPage() {
 
   useEffect(() => {
     setLoading(true);
+    console.log("Token used for review fetch:", token);
     fetch('http://localhost:8080/api/review_service/reviews', {
       headers: { 'Authorization': 'Bearer ' + token }
     })
@@ -28,7 +29,17 @@ export default function ReviewRequestsPage() {
         return res.json();
       })
       .then(data => {
-        setRequests(Array.isArray(data) ? data : []);
+        const result = data.map(req => ({
+          id: req.id,
+          entry_id: req.entry_id,
+          student_code: req.student_code,
+          course_code: req.course_code || "",
+          period: req.period || "",
+          reason: req.reason,
+          status: req.status,
+          requested_at: req.requested_at ? req.requested_at : ""
+        }));
+        setRequests(Array.isArray(result) ? result : []);
         setError('');
       })
       .catch(() => {
@@ -115,7 +126,7 @@ export default function ReviewRequestsPage() {
               {requests.map((req) => (
                 <React.Fragment key={req.id}>
                   <tr className="text-secondary border-b">
-                    <td className="p-2">{req.course || req.course_code}</td>
+                    <td className="p-2">{req.course_code}</td>
                     <td className="p-2">{req.period}</td>
                     <td className="p-2">{req.student_name || req.student || req.student_code}</td>
                     <td className="p-2">{req.reason || req.message}</td>

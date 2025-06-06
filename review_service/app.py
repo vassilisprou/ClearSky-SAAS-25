@@ -26,6 +26,7 @@ class ReviewRequest(db.Model):
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     entry_id = db.Column(db.String(36), nullable=False)
     student_code = db.Column(db.String(20), nullable=False)
+    course_code = db.Column(db.String(20), nullable=False)  # <-- πρόσθεσε αυτό!
     reason = db.Column(db.String(500), nullable=False)
     status = db.Column(db.String(20), nullable=False, default=ReviewStatus.PENDING)
     requested_at = db.Column(db.DateTime, default=datetime.datetime.utcnow)
@@ -49,6 +50,9 @@ def token_required(f):
         token = request.headers.get('Authorization')
         if not token:
             return jsonify({"message": "Token is missing!"}), 401
+        # Διόρθωση: αφαίρεσε το "Bearer " αν υπάρχει
+        if token.startswith("Bearer "):
+            token = token.split(" ", 1)[1]
         try:
             data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=["HS256"])
         except jwt.ExpiredSignatureError:
@@ -62,7 +66,7 @@ def token_required(f):
 @app.route('/reviews', methods=['POST'])
 @token_required
 def create_review_request(user_data):
-    if user_data.get('role') != 'student':
+    if user_data.get('role') != 'STUDENT':
         return jsonify({"message": "Unauthorized"}), 403
 
     data = request.get_json()
@@ -72,6 +76,7 @@ def create_review_request(user_data):
     new_request = ReviewRequest(
         entry_id=data['entry_id'],
         student_code=data['student_code'],
+        course_code=data.get('course_code', ''),  # <-- πρόσθεσε αυτό!
         reason=data['reason']
     )
     db.session.add(new_request)
@@ -90,8 +95,7 @@ def create_review_request(user_data):
 @token_required
 def get_review_requests(user_data):
     status = request.args.get('status')
-    if user_data.get('role') == 'instructor':
-        # Πάρε τα courses του instructor από το institution_service
+    if user_data.get('role') == 'INSTRUCTOR':
         try:
             inst_url = os.getenv("INSTITUTION_SERVICE_URL", "http://institution_service:8002")
             headers = {"Authorization": request.headers.get("Authorization")}
@@ -102,27 +106,34 @@ def get_review_requests(user_data):
             else:
                 return jsonify({"message": "Could not fetch instructor courses"}), 502
         except Exception as e:
+            # ΕΔΩ: κάνε return για να μην συνεχίσει παρακάτω!
             return jsonify({"message": "Error contacting institution_service", "error": str(e)}), 502
 
-        # Φίλτραρε τα review requests μόνο για τα courses του instructor
         query = ReviewRequest.query.filter(ReviewRequest.course_code.in_(course_codes))
         if status:
             query = query.filter_by(status=status)
         requests = query.all()
-    elif user_data.get('role') == 'student':
+    elif user_data.get('role') == 'STUDENT':
         requests = ReviewRequest.query.filter_by(student_code=user_data['student_code']).all()
     else:
-        return jsonify({"message": "Unauthorized"}), 403
+        requests = []
 
-    return jsonify([{
-        "id": req.id,
-        "entry_id": req.entry_id,
-        "student_code": req.student_code,
-        "course_code": getattr(req, "course_code", None),
-        "reason": req.reason,
-        "status": req.status,
-        "requested_at": req.requested_at
-    } for req in requests]), 200
+    try:
+        result = []
+        for req in requests:
+            result.append({
+                "id": req.id,
+                "entry_id": req.entry_id,
+                "student_code": req.student_code,
+                "course_code": req.course_code,
+                "period": getattr(req, "period", ""),
+                "reason": req.reason,
+                "status": req.status,
+                "requested_at": str(req.requested_at) if req.requested_at else ""
+            })
+        return jsonify(result), 200
+    except Exception as e:
+        return jsonify({"message": "Mapping error", "error": str(e)}), 500
 
 @app.route('/reviews/<request_id>', methods=['GET'])
 @token_required
@@ -131,7 +142,7 @@ def get_review_request(user_data, request_id):
     if not review_request:
         return jsonify({"message": "Review request not found"}), 404
 
-    if user_data.get('role') == 'student' and review_request.student_code != user_data['student_code']:
+    if user_data.get('role') == 'STUDENT' and review_request.student_code != user_data['student_code']:
         return jsonify({"message": "Unauthorized"}), 403
 
     return jsonify({
@@ -208,9 +219,9 @@ def delete_review_request(user_data, request_id):
         return jsonify({"message": "Review request not found"}), 404
 
     # Allow only the student who created the request or an instructor to delete it
-    if user_data.get('role') == 'student' and review_request.student_code != user_data['student_code']:
+    if user_data.get('role') == 'STUDENT' and review_request.student_code != user_data['student_code']:
         return jsonify({"message": "Unauthorized"}), 403
-    if user_data.get('role') == 'instructor' and review_request.status != ReviewStatus.PENDING:
+    if user_data.get('role') == 'INSTRUCTOR' and review_request.status != ReviewStatus.PENDING:
         return jsonify({"message": "Only pending requests can be deleted by instructors"}), 403
 
     db.session.delete(review_request)

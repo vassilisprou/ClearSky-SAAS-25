@@ -17,6 +17,7 @@ class User(db.Model):
     password = db.Column(db.String(200), nullable=False)
     student_code = db.Column(db.String(20), unique=True)
     role = db.Column(db.String(30), nullable=False, default='STUDENT')
+    institution_id = db.Column(db.String(36), nullable=True)
 
     def to_dict(self):
         return {
@@ -24,13 +25,14 @@ class User(db.Model):
             "username": self.username,
             "email": self.email,
             "student_code": self.student_code,
-            "role": self.role
+            "role": self.role,
+            "institution_id": self.institution_id  # <-- Προσθήκη
         }
 
 class Representative(db.Model):
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    institution_id = db.Column(db.Integer, nullable=False)
+    institution_id = db.Column(db.String(36), nullable=True)
 
 # Load environment variables from .env
 load_dotenv()
@@ -94,7 +96,8 @@ def create_app():
             email=data['email'],
             password=hashed_password,
             student_code=data.get('student_code'),
-            role=data.get('role', 'STUDENT')
+            role=data.get('role', 'STUDENT'),
+            institution_id=data.get('institution_id')  # <-- Προσθήκη
         )
         db.session.add(new_user)
         db.session.commit()
@@ -113,20 +116,13 @@ def create_app():
         user = User.query.filter_by(username=data['username']).first()
         if not user or not check_password_hash(user.password, data['password']):
             return jsonify({"message": "Invalid username or password"}), 401
-        token_payload = {'id': user.id, 'role': user.role, 'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=2)}
-        if user.role == "INSTITUTION_REP":
-            # Κάνε API call στο institution_service για να βρεις το institution_id
-            try:
-                resp = requests.get(
-                    f"http://institution_service:8002/representatives/{user.id}",
-                    timeout=2
-                )
-                if resp.ok:
-                    institution_id = resp.json().get("institution_id")
-                    if institution_id:
-                        token_payload['institution_id'] = institution_id
-            except Exception as e:
-                print("Institution service error:", e)
+        token_payload = {
+            'id': user.id,
+            'role': user.role,
+            'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=2)
+        }
+        if user.institution_id:
+            token_payload['institution_id'] = user.institution_id
         token = jwt.encode(
             token_payload,
             app.config['SECRET_KEY'],

@@ -5,11 +5,17 @@ import '../components/textStyles.css';
 import '../components/buttonStyles.css';
 
 export default function InstitutionUserManagement() {
-  const [formData, setFormData] = useState({
+  // State για create user
+  const [createUserData, setCreateUserData] = useState({
     userType: '',
     fullName: '',
     email: '',
     id: '',
+    password: '',
+  });
+  // State για change password
+  const [changePwdData, setChangePwdData] = useState({
+    email: '',
     password: '',
   });
   const [message, setMessage] = useState('');
@@ -27,9 +33,17 @@ export default function InstitutionUserManagement() {
       .then(data => setInstitutions(Array.isArray(data) ? data : []));
   }, [token]);
 
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
+
+  // Handlers για κάθε φόρμα
+  const handleCreateUserChange = (e) => {
+    setCreateUserData({
+      ...createUserData,
+      [e.target.name]: e.target.value,
+    });
+  };
+  const handleChangePwdChange = (e) => {
+    setChangePwdData({
+      ...changePwdData,
       [e.target.name]: e.target.value,
     });
   };
@@ -39,19 +53,17 @@ export default function InstitutionUserManagement() {
     e.preventDefault();
     setMessage('');
     setError('');
-    // Mapping ρόλου
     let role = '';
-    if (formData.userType === 'institution_manager') role = 'INSTITUTION_REP';
-    else if (formData.userType === 'teacher') role = 'INSTRUCTOR';
-    else if (formData.userType === 'student') role = 'STUDENT';
+    if (createUserData.userType === 'institution_manager') role = 'INSTITUTION_REP';
+    else if (createUserData.userType === 'teacher') role = 'INSTRUCTOR';
+    else if (createUserData.userType === 'student') role = 'STUDENT';
 
-    // Μόνο για student βάζουμε student_code (id)
     const payload = {
-      username: formData.email,
-      email: formData.email,
-      password: formData.password,
+      username: createUserData.email,
+      email: createUserData.email,
+      password: createUserData.password,
       role,
-      ...(role === 'STUDENT' && { student_code: formData.id }),
+      ...(role === 'STUDENT' && { student_code: createUserData.id }),
     };
 
     try {
@@ -66,7 +78,7 @@ export default function InstitutionUserManagement() {
       const data = await response.json();
       if (response.ok) {
         setMessage('User created successfully!');
-        setFormData({ userType: '', fullName: '', email: '', id: '', password: '' });
+        setCreateUserData({ userType: '', fullName: '', email: '', id: '', password: '' });
       } else {
         setError(data.message || 'User creation failed');
       }
@@ -80,7 +92,7 @@ export default function InstitutionUserManagement() {
     e.preventDefault();
     setMessage('');
     setError('');
-    if (!formData.email || !formData.password) {
+    if (!changePwdData.email || !changePwdData.password) {
       setError('Email and new password required');
       return;
     }
@@ -92,14 +104,14 @@ export default function InstitutionUserManagement() {
           'Authorization': 'Bearer ' + token,
         },
         body: JSON.stringify({
-          email: formData.email,
-          new_password: formData.password,
+          email: changePwdData.email,
+          new_password: changePwdData.password,
         }),
       });
       const data = await response.json();
       if (response.ok) {
         setMessage('Password changed successfully!');
-        setFormData({ ...formData, password: '' });
+        setChangePwdData({ ...changePwdData, password: '' });
       } else {
         setError(data.message || 'Password change failed');
       }
@@ -148,11 +160,11 @@ export default function InstitutionUserManagement() {
     <div className="min-h-screen bg-gray-100 px-4 py-8">
       <Header />
 
+      {/* Create User */}
       <div className="box-default max-w-lg mx-auto mt-6">
         <div className="box-header">
           <div className="text-primary">Create New User Account</div>
         </div>
-
         <form className="space-y-4 mt-4" onSubmit={handleCreateUser}>
           <div>
             <label className="text-secondary" htmlFor="userType">Type</label>
@@ -160,8 +172,8 @@ export default function InstitutionUserManagement() {
               <select
                 id="userType"
                 name="userType"
-                value={formData.userType}
-                onChange={handleChange}
+                value={createUserData.userType}
+                onChange={handleCreateUserChange}
                 required
                 className="box-form"
               >
@@ -179,8 +191,8 @@ export default function InstitutionUserManagement() {
                 type="text"
                 id="fullName"
                 name="fullName"
-                value={formData.fullName}
-                onChange={handleChange}
+                value={createUserData.fullName}
+                onChange={handleCreateUserChange}
                 required
                 className="box-form"
                 placeholder="User full name"
@@ -194,8 +206,8 @@ export default function InstitutionUserManagement() {
                 type="email"
                 id="email"
                 name="email"
-                value={formData.email}
-                onChange={handleChange}
+                value={createUserData.email}
+                onChange={handleCreateUserChange}
                 required
                 className="box-form"
                 placeholder="user@example.com"
@@ -203,7 +215,7 @@ export default function InstitutionUserManagement() {
             </div>
           </div>
           {/* Εμφανίζεται μόνο αν είναι student */}
-          {formData.userType === 'student' && (
+          {createUserData.userType === 'student' && (
             <div>
               <label className="text-secondary" htmlFor="id">ID</label>
               <div>
@@ -211,8 +223,8 @@ export default function InstitutionUserManagement() {
                   type="text"
                   id="id"
                   name="id"
-                  value={formData.id}
-                  onChange={handleChange}
+                  value={createUserData.id}
+                  onChange={handleCreateUserChange}
                   required
                   className="box-form"
                   placeholder="031xxxxx ή άλλο μοναδικό"
@@ -227,8 +239,8 @@ export default function InstitutionUserManagement() {
                 type="password"
                 id="password"
                 name="password"
-                value={formData.password}
-                onChange={handleChange}
+                value={createUserData.password}
+                onChange={handleCreateUserChange}
                 required
                 className="box-form"
                 placeholder="Enter password"
@@ -239,11 +251,14 @@ export default function InstitutionUserManagement() {
             Create User
           </button>
         </form>
+      </div>
 
+      {/* Change Password */}
+      <div className="box-default max-w-lg mx-auto mt-6">
+        <div className="box-header">
+          <div className="text-primary">Change User Password</div>
+        </div>
         <form className="space-y-4 mt-4" onSubmit={handleChangePassword}>
-          <div className="box-header">
-            <div className="text-primary">Change User Password</div>
-          </div>
           <div>
             <label className="text-secondary" htmlFor="email">Email</label>
             <div>
@@ -251,8 +266,8 @@ export default function InstitutionUserManagement() {
                 type="email"
                 id="email"
                 name="email"
-                value={formData.email}
-                onChange={handleChange}
+                value={changePwdData.email}
+                onChange={handleChangePwdChange}
                 required
                 className="box-form"
                 placeholder="user@example.com"
@@ -266,8 +281,8 @@ export default function InstitutionUserManagement() {
                 type="password"
                 id="new_password"
                 name="password"
-                value={formData.password}
-                onChange={handleChange}
+                value={changePwdData.password}
+                onChange={handleChangePwdChange}
                 required
                 className="box-form"
                 placeholder="Enter new password"
@@ -280,7 +295,7 @@ export default function InstitutionUserManagement() {
         </form>
       </div>
 
-      {/* Dropdown για συσχέτιση rep με institution */}
+      {/* Associate Rep */}
       <div className="box-default max-w-lg mx-auto mt-6">
         <div className="box-header">
           <div className="text-primary">Associate Yourself with Institution</div>
@@ -312,6 +327,7 @@ export default function InstitutionUserManagement() {
         </div>
       </div>
 
+      {/* Message Area */}
       <div className="box-default">
         <div className="box-header">
           <div className="text-primary">Message Area</div>

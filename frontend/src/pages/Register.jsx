@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { jwtDecode } from 'jwt-decode';
 import Header from '../components/Header_Login';
@@ -14,13 +14,22 @@ export default function Register() {
   const [studentCode, setStudentCode] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [institutions, setInstitutions] = useState([]);
+  const [institutionId, setInstitutionId] = useState('');
   const navigate = useNavigate();
+
+  useEffect(() => {
+    fetch('http://localhost:8080/api/institution_service/institutions/public')
+      .then(res => res.ok ? res.json() : [])
+      .then(data => setInstitutions(Array.isArray(data) ? data : []))
+      .catch(() => setInstitutions([]));
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setMessage('');
     setError('');
-    const payload = { username, email, password, role };
+    const payload = { username, email, password, role, institution_id: institutionId };
     if (role === 'STUDENT') payload.student_code = studentCode;
     try {
       const response = await fetch('http://localhost:8080/api/user_service/register', {
@@ -108,6 +117,23 @@ export default function Register() {
               <option value="STUDENT">Student</option>
               <option value="INSTRUCTOR">Teacher</option>
               <option value="INSTITUTION_REP">Institution Representative</option>
+            </select>
+          </div>
+          {/* Institution dropdown πάνω από το student code */}
+          <div>
+            <label htmlFor="institution" className="text-secondary">Institution</label>
+            <br />
+            <select
+              id="institution"
+              required
+              value={institutionId}
+              onChange={e => setInstitutionId(e.target.value)}
+              className="box-form"
+            >
+              <option value="">Select institution</option>
+              {institutions.map(inst => (
+                <option key={inst.id} value={inst.id}>{inst.name}</option>
+              ))}
             </select>
           </div>
           {role === 'STUDENT' && (

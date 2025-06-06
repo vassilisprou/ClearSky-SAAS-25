@@ -23,9 +23,20 @@ export default function MyGradesPage() {
   const [reviewIdx, setReviewIdx] = useState(null);
   const [reviewText, setReviewText] = useState('');
   const [reviewMessage, setReviewMessage] = useState('');
+  const [studentCode, setStudentCode] = useState('');
 
   const token = localStorage.getItem('token');
   const studentId = getStudentIdFromToken(token);
+
+  // Fetch student code
+  useEffect(() => {
+    if (!token) return;
+    fetch('http://localhost:8080/api/user_service/users/me', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    })
+      .then(res => res.ok ? res.json() : {})
+      .then(data => setStudentCode(data.student_code || ''));
+  }, [token]);
 
   // Fetch grades on mount (calls the actual backend endpoint you have)
   useEffect(() => {
@@ -57,7 +68,9 @@ export default function MyGradesPage() {
         setGrades(
           Array.isArray(data)
             ? data.map((g) => ({
+                entry_id: g.entry_id,
                 course: g.course_code || g.course_id || '—',
+                course_code: g.course_code || g.course_id || '', // <-- ΠΡΟΣΘΕΣΕ αυτό!
                 period: g.period || '—',
                 status: 'closed', // You can adjust this if you have status info
                 grade: {
@@ -174,6 +187,12 @@ export default function MyGradesPage() {
                             onSubmit={async (e) => {
                               e.preventDefault();
                               setReviewMessage('');
+                              console.log("Token used for review fetch:", token);
+                              console.log("Review request body:", {
+                                entry_id: g.entry_id,
+                                student_code: studentId,
+                                reason: reviewText
+                              });
                               try {
                                 const res = await fetch('http://localhost:8080/api/review_service/reviews', {
                                   method: 'POST',
@@ -182,16 +201,18 @@ export default function MyGradesPage() {
                                     'Content-Type': 'application/json'
                                   },
                                   body: JSON.stringify({
-                                    course_code: g.course,
-                                    period: g.period,
+                                    entry_id: g.entry_id,
+                                    student_code: studentCode,
+                                    course_code: g.course_code, // <-- ΜΟΝΟ αυτό!
                                     reason: reviewText
                                   })
                                 });
+                                const data = await res.json();
+                                console.log("Review response:", data);
                                 if (res.ok) {
                                   setReviewMessage('Review request submitted!');
                                   setReviewIdx(null);
                                 } else {
-                                  const data = await res.json();
                                   setReviewMessage(data.message || 'Failed to submit review request');
                                 }
                               } catch {

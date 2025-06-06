@@ -16,11 +16,35 @@ export default function StudentStatistics() {
 
   // Φέρε όλα τα διαθέσιμα courses (όχι instructor μόνο)
   useEffect(() => {
-    fetch('http://localhost:8080/api/grading_service/courses', {
+    fetch('http://localhost:8080/api/institution_service/institution/courses', {
       headers: { 'Authorization': 'Bearer ' + token }
     })
       .then(res => res.ok ? res.json() : Promise.reject())
       .then(data => setCourses(Array.isArray(data) ? data : []))
+      .catch(() => setCourses([]));
+  }, [token]);
+
+  // Φέρε τα μαθήματα του φοιτητή από το grading_service
+  useEffect(() => {
+    fetch('http://localhost:8080/api/grading_service/student/grades', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    })
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(data => {
+        // Φτιάξε μοναδική λίστα μαθημάτων από τα grades
+        const uniqueCourses = Array.from(
+          new Map(
+            (Array.isArray(data) ? data : []).map(g => [
+              g.course_code || g.course_id,
+              {
+                code: g.course_code || g.course_id,
+                title: g.course_title || g.course_code || g.course_id
+              }
+            ])
+          )
+        ).map(([, v]) => v);
+        setCourses(uniqueCourses);
+      })
       .catch(() => setCourses([]));
   }, [token]);
 

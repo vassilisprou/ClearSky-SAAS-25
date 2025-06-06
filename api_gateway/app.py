@@ -28,8 +28,12 @@ PORT = int(os.getenv('PORT', 8080))
 def verify_jwt():
     if request.method == 'OPTIONS':
         return
-    # Εξαίρεση για login/register
-    if request.path in ['/api/user_service/login', '/api/user_service/register']:
+    # Εξαίρεση για login/register και institutions/public
+    if request.path in [
+        '/api/user_service/login',
+        '/api/user_service/register',
+        '/api/institution_service/institutions/public'
+    ]:
         return
     if request.path.startswith('/api/'):
         auth_header = request.headers.get('Authorization')

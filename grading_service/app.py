@@ -342,6 +342,7 @@ def get_student_grades(current_user):
         if sheet is None:
             continue
         result.append({
+            "entry_id": e.id,  # <-- Πρόσθεσε αυτό!
             "course_code": sheet.course_code,
             "grade_value": e.grade_value,
             "remarks": e.remarks
@@ -400,6 +401,23 @@ def create_course(current_user):
         "instructor_id": course.instructor_id,
         "periods": course.periods
     }), 201
+
+@app.route('/courses', methods=['GET'])
+@token_required
+def get_courses(current_user):
+    from models import Course
+    courses = Course.query.all()
+    return jsonify([
+        {
+            "id": c.id,
+            "title": c.title,
+            "code": c.code,
+            "institution_id": c.institution_id,
+            "instructor_id": c.instructor_id,
+            "periods": c.periods if hasattr(c, "periods") and c.periods else ["Χειμερινό", "Εαρινό"]
+        }
+        for c in courses
+    ]), 200
 
 def get_student_code(user_id):
     USER_SERVICE_URL = os.getenv("USER_SERVICE_URL", "http://user_service:8001")

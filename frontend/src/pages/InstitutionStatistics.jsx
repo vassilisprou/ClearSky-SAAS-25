@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { jwtDecode } from 'jwt-decode';
 import Header from '../components/Header_Institution';
 import '../components/boxStyles.css';
 import '../components/textStyles.css';
@@ -13,16 +14,23 @@ export default function InstitutionStatistics() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const token = localStorage.getItem('token');
+  let institutionId = '';
 
-  // Φέρε τα courses του ιδρύματος
+  try {
+    institutionId = jwtDecode(token).institution_id;
+  } catch {
+    institutionId = '';
+  }
+
   useEffect(() => {
+    if (!institutionId) return;
     fetch('http://localhost:8080/api/institution_service/institution/courses', {
       headers: { 'Authorization': 'Bearer ' + token }
     })
       .then(res => res.ok ? res.json() : Promise.reject())
       .then(data => setCourses(Array.isArray(data) ? data : []))
       .catch(() => setCourses([]));
-  }, [token]);
+  }, [token, institutionId]);
 
   const handleCourseChange = (e) => {
     setSelectedCourse(e.target.value);
@@ -69,6 +77,17 @@ export default function InstitutionStatistics() {
   const distributionData = stats?.distribution
     ? Object.entries(stats.distribution).map(([grade, count]) => ({ grade, count }))
     : [];
+
+  if (!institutionId) {
+    return (
+      <div className="min-h-screen bg-gray-100 px-4 py-8">
+        <Header />
+        <div className="box-default max-w-4xl mx-auto mt-6">
+          <div className="text-red-600">Δεν είστε συνδεδεμένος με κάποιο ίδρυμα. Επικοινωνήστε με τον διαχειριστή.</div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-100 px-4 py-8">

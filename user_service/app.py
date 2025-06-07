@@ -89,6 +89,12 @@ def create_app():
         if User.query.filter_by(email=data['email']).first():
             return jsonify({"message": "Email already exists"}), 400
 
+        # Validation for institution_id
+        role = data.get('role', 'STUDENT')
+        institution_id = data.get('institution_id')
+        if role != 'INSTITUTION_REP' and not institution_id:
+            return jsonify({"message": "Institution is required for this role"}), 400
+
         # Create new user
         hashed_password = generate_password_hash(data['password'], method='sha256')
         new_user = User(
@@ -96,8 +102,8 @@ def create_app():
             email=data['email'],
             password=hashed_password,
             student_code=data.get('student_code'),
-            role=data.get('role', 'STUDENT'),
-            institution_id=data.get('institution_id')  # <-- Προσθήκη
+            role=role,
+            institution_id=institution_id
         )
         db.session.add(new_user)
         db.session.commit()

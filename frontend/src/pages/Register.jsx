@@ -29,7 +29,8 @@ export default function Register() {
     e.preventDefault();
     setMessage('');
     setError('');
-    const payload = { username, email, password, role, institution_id: institutionId };
+    const payload = { username, email, password, role };
+    if (institutionId) payload.institution_id = institutionId;
     if (role === 'STUDENT') payload.student_code = studentCode;
     try {
       const response = await fetch('http://localhost:8080/api/user_service/register', {
@@ -125,12 +126,16 @@ export default function Register() {
             <br />
             <select
               id="institution"
-              required
+              required={role !== "INSTITUTION_REP"}
               value={institutionId}
               onChange={e => setInstitutionId(e.target.value)}
               className="box-form"
             >
-              <option value="">Select institution</option>
+              <option value="">
+                {role === "INSTITUTION_REP"
+                  ? "No institution (for first representative)"
+                  : "Select institution"}
+              </option>
               {institutions.map(inst => (
                 <option key={inst.id} value={inst.id}>{inst.name}</option>
               ))}

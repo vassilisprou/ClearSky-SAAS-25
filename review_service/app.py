@@ -98,29 +98,36 @@ def get_review_requests(user_data):
     if user_data.get('role') == 'INSTRUCTOR':
         try:
             inst_url = os.getenv("INSTITUTION_SERVICE_URL", "http://institution_service:8002")
-            headers = {"Authorization": request.headers.get("Authorization")}
-            resp = requests.get(f"{inst_url}/instructor/courses", headers=headers, timeout=5)
+            # Πάρε το Authorization header από το αρχικό request
+            auth_header = request.headers.get("Authorization")
+            print("Authorization header sent to institution_service:", auth_header)
+            resp = requests.get(
+                f"{inst_url}/instructor/courses",
+                headers={"Authorization": auth_header},
+                timeout=5
+            )
+            print("institution_service status:", resp.status_code)
+            print("institution_service body:", resp.text)
             if resp.status_code == 200:
                 courses = resp.json()
-                course_codes = [c["code"] for c in courses]
+                course_codes = [c["code"] for c in courses if "code" in c]
             else:
-                return jsonify({"message": "Could not fetch instructor courses"}), 502
+                return jsonify({"message": "Could not fetch instructor courses", "status": resp.status_code, "body": resp.text}), 502
         except Exception as e:
-            # ΕΔΩ: κάνε return για να μην συνεχίσει παρακάτω!
             return jsonify({"message": "Error contacting institution_service", "error": str(e)}), 502
 
         query = ReviewRequest.query.filter(ReviewRequest.course_code.in_(course_codes))
         if status:
             query = query.filter_by(status=status)
-        requests = query.all()
+        requests_list = query.all()
     elif user_data.get('role') == 'STUDENT':
-        requests = ReviewRequest.query.filter_by(student_code=user_data['student_code']).all()
+        requests_list = ReviewRequest.query.filter_by(student_code=user_data['student_code']).all()
     else:
-        requests = []
+        requests_list = []
 
     try:
         result = []
-        for req in requests:
+        for req in requests_list:
             result.append({
                 "id": req.id,
                 "entry_id": req.entry_id,
@@ -157,7 +164,7 @@ def get_review_request(user_data, request_id):
 @app.route('/reviews/<request_id>/reply', methods=['POST'])
 @token_required
 def reply_review_request(user_data, request_id):
-    if user_data.get('role') != 'instructor':
+    if user_data.get('role', '').upper() != 'INSTRUCTOR':
         return jsonify({"message": "Unauthorized"}), 403
 
     review_request = ReviewRequest.query.get(request_id)

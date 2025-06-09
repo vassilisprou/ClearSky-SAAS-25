@@ -52,7 +52,7 @@ export default function TeacherStatistics() {
       });
       const data = await res.json();
       if (res.ok) {
-        setStats(data.overall_stats);
+        setStats(data); // όλο το αντικείμενο, όχι μόνο overall_stats
       } else {
         setError(data.message || 'Could not fetch statistics');
       }
@@ -66,11 +66,6 @@ export default function TeacherStatistics() {
   // Βρες τις περιόδους για το επιλεγμένο μάθημα (αν υπάρχουν)
   const periods = selectedCourse
     ? (courses.find(c => c.code === selectedCourse)?.periods || ['Χειμερινό', 'Εαρινό'])
-    : [];
-
-  // Prepare data for distribution chart
-  const distributionData = stats?.distribution
-    ? Object.entries(stats.distribution).map(([grade, count]) => ({ grade, count }))
     : [];
 
   return (
@@ -126,16 +121,16 @@ export default function TeacherStatistics() {
 
         {error && <div className="text-red-600 mt-4">{error}</div>}
 
-        {stats && (
+        {stats?.overall_stats && (
           <div className="mt-8">
             <div className="text-primary mb-2">
-              Grade Distribution {stats.avg !== undefined && stats.avg !== null && (
-                <span className="ml-4 text-secondary">(Average: {stats.avg.toFixed(2)})</span>
+              Grade Distribution {stats.overall_stats.avg !== undefined && (
+                <span className="ml-4 text-secondary">(Average: {stats.overall_stats.avg.toFixed(2)})</span>
               )}
             </div>
-            {distributionData.length > 0 ? (
+            {stats.overall_stats.distribution && Object.keys(stats.overall_stats.distribution).length > 0 ? (
               <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={distributionData}>
+                <BarChart data={Object.entries(stats.overall_stats.distribution).map(([grade, count]) => ({ grade, count }))}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="grade" />
                   <YAxis allowDecimals={false} />
@@ -148,6 +143,29 @@ export default function TeacherStatistics() {
             )}
           </div>
         )}
+
+        {stats?.questions_stats && Object.entries(stats.questions_stats).map(([qKey, qStats]) => (
+          <div key={qKey} className="mt-8">
+            <div className="text-primary mb-2">
+              {qKey} Distribution {qStats.avg !== undefined && (
+                <span className="ml-4 text-secondary">(Average: {qStats.avg.toFixed(2)})</span>
+              )}
+            </div>
+            {qStats.distribution && Object.keys(qStats.distribution).length > 0 ? (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={Object.entries(qStats.distribution).map(([grade, count]) => ({ grade, count }))}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="grade" />
+                  <YAxis allowDecimals={false} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#82ca9d" />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="text-secondary mt-4">No distribution data available.</div>
+            )}
+          </div>
+        ))}
       </div>
       <div>
         <button className="btn-secondary text-button">

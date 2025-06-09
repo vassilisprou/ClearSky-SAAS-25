@@ -8,6 +8,7 @@ import pandas as pd
 import datetime
 import uuid
 import requests
+import re
 from models import db, GradeSheet, GradeEntry, GradeStatistics, Enrollment
 import sys
 
@@ -65,10 +66,50 @@ def parse_excel(file):
 
 # Compute statistics
 def compute_statistics(df):
+    # Έλεγχος για τιμές εκτός ορίων
+    if (df['grade_value'] < 0).any() or (df['grade_value'] > 10).any():
+        raise ValueError("Grades must be between 0 and 10")
     avg = df['grade_value'].mean()
     median = df['grade_value'].median()
-    distribution = df['grade_value'].value_counts().to_dict()
+    # Πάντα 0-10
+    distribution = {i: 0 for i in range(11)}
+    value_counts = df['grade_value'].value_counts().to_dict()
+    for k, v in value_counts.items():
+        distribution[int(k)] = v
     return {"avg": avg, "median": median, "distribution": distribution}
+
+# Compute statistics (analytical version)
+def compute_statistics_analytical(df):
+    # Βρες όλα τα Q columns (Q1, Q2, ...)
+    q_columns = [col for col in df.columns if col.startswith("Q")]
+    w_columns = [col for col in df.columns if re.match(r"W\d+", str(col))]
+    # Πάρε τα βάρη (αν υπάρχουν)
+    weights = []
+    if w_columns:
+        weights = [float(df[w].iloc[0]) for w in w_columns]
+    else:
+        weights = [1.0 for _ in q_columns]  # αν δεν υπάρχουν βάρη, όλα 1
+
+    # Υπολόγισε συνολική βαθμολογία για κάθε γραμμή
+    if q_columns and weights and len(q_columns) == len(weights):
+        df['total_grade'] = df[q_columns].astype(float).dot(weights) / sum(weights)
+    else:
+        df['total_grade'] = df['Βαθμολογία'] if 'Βαθμολογία' in df.columns else 0
+
+    # Συνολικά στατιστικά (όπως πριν)
+    overall_stats = compute_statistics(df.rename(columns={'total_grade': 'grade_value'}))
+
+    # Για κάθε ερώτημα Qn, υπολόγισε στατιστικά
+    questions_stats = {}
+    for i, q in enumerate(q_columns):
+        q_df = df[[q]].rename(columns={q: 'grade_value'}).dropna()
+        questions_stats[q] = compute_statistics(q_df)
+
+    return {
+        "overall_stats": overall_stats,
+        "questions_stats": questions_stats,
+        "weights": dict(zip(q_columns, weights))
+    }
 
 # Endpoints
 @app.route('/grades/initial', methods=['POST'])
@@ -259,7 +300,7 @@ def get_sheet(current_user, sheet_id):
         "course_code": sheet.course_code,
         "instructor_id": sheet.instructor_id,
         "is_final": sheet.is_final,
-        "entries": [{"student_code": e.student_code, "grade_value": e.grade_value, "remarks": e.remarks} for e in entries],
+        "entries": [{"student_code": e.student_code, "grade_value": e.remarks} for e in entries],
         "stats": {"avg": stats.avg, "median": stats.median, "distribution": stats.distribution}
     }), 200
 
@@ -271,18 +312,25 @@ def get_course_stats(current_user, course_code):
     if not sheets:
         return jsonify({"message": "No final sheets found for this course"}), 404
 
-    all_grades = []
+    all_entries = []
     for sheet in sheets:
         entries = GradeEntry.query.filter_by(sheet_id=sheet.id).all()
-        all_grades.extend([e.grade_value for e in entries])
+        for e in entries:
+            row = {"Αριθμός Μητρώου": e.student_code, "Βαθμολογία": e.grade_value}
+            if e.remarks:
+                try:
+                    import json
+                    row.update(json.loads(e.remarks))
+                except Exception:
+                    pass
+            all_entries.append(row)
 
-    if not all_grades:
+    if not all_entries:
         return jsonify({"message": "No grades found"}), 404
 
-    df = pd.DataFrame(all_grades, columns=['grade_value'])
-    stats = compute_statistics(df)
-
-    return jsonify({"course_code": course_code, "overall_stats": stats}), 200
+    df = pd.DataFrame(all_entries)
+    stats = compute_statistics_analytical(df)
+    return jsonify({"course_code": course_code, **stats}), 200
 
 @app.route('/student/enroll', methods=['POST'])
 @token_required
@@ -418,6 +466,30 @@ def get_courses(current_user):
         }
         for c in courses
     ]), 200
+
+@app.route('/grades/initial/<course_code>', methods=['GET'])
+@token_required
+@roles_required("INSTRUCTOR")
+def get_initial_sheet_for_course(current_user, course_code):
+    sheet = GradeSheet.query.filter_by(course_code=course_code, is_final=False).order_by(GradeSheet.id.desc()).first()
+    if not sheet:
+        return jsonify({"message": "No initial sheet found"}), 404
+    return jsonify({
+        "sheet_id": sheet.id,
+        "created_at": getattr(sheet, "created_at", None)
+    }), 200
+
+@app.route('/grades/final/<course_code>', methods=['GET'])
+@token_required
+@roles_required("INSTRUCTOR")
+def get_final_sheet_for_course(current_user, course_code):
+    sheet = GradeSheet.query.filter_by(course_code=course_code, is_final=True).order_by(GradeSheet.id.desc()).first()
+    if not sheet:
+        return jsonify({"message": "No final sheet found"}), 404
+    return jsonify({
+        "sheet_id": sheet.id,
+        "created_at": getattr(sheet, "created_at", None)
+    }), 200
 
 def get_student_code(user_id):
     USER_SERVICE_URL = os.getenv("USER_SERVICE_URL", "http://user_service:8001")

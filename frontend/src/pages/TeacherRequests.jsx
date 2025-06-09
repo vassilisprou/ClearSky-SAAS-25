@@ -15,9 +15,21 @@ export default function ReviewRequestsPage() {
   });
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [courses, setCourses] = useState([]);
 
   const token = localStorage.getItem('token');
 
+  // Fetch instructor courses
+  useEffect(() => {
+    fetch('http://localhost:8080/api/institution_service/instructor/courses', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    })
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(data => setCourses(Array.isArray(data) ? data : []))
+      .catch(() => setCourses([]));
+  }, [token]);
+
+  // Fetch and filter review requests
   useEffect(() => {
     setLoading(true);
     console.log("Token used for review fetch:", token);
@@ -29,16 +41,15 @@ export default function ReviewRequestsPage() {
         return res.json();
       })
       .then(data => {
-        const result = data.map(req => ({
-          id: req.id,
-          entry_id: req.entry_id,
-          student_code: req.student_code,
-          course_code: req.course_code || "",
-          period: req.period || "",
-          reason: req.reason,
-          status: req.status,
-          requested_at: req.requested_at ? req.requested_at : ""
-        }));
+        const instructorCourseCodes = courses.map(c => c.code);
+        const filtered = data.filter(req => instructorCourseCodes.includes(req.course_code));
+        const result = filtered.map(req => {
+          const course = courses.find(c => c.code === req.course_code);
+          return {
+            ...req,
+            course_title: course ? course.title : req.course_code
+          };
+        });
         setRequests(Array.isArray(result) ? result : []);
         setError('');
       })
@@ -47,7 +58,7 @@ export default function ReviewRequestsPage() {
         setError('Could not load review requests');
       })
       .finally(() => setLoading(false));
-  }, [token]);
+  }, [token, courses]);
 
   const handleReplyClick = (id) => {
     setActiveReply(id);
@@ -126,7 +137,7 @@ export default function ReviewRequestsPage() {
               {requests.map((req) => (
                 <React.Fragment key={req.id}>
                   <tr className="text-secondary border-b">
-                    <td className="p-2">{req.course_code}</td>
+                    <td className="p-2">{req.course_title}</td>
                     <td className="p-2">{req.period}</td>
                     <td className="p-2">{req.student_name || req.student || req.student_code}</td>
                     <td className="p-2">{req.reason || req.message}</td>

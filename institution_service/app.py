@@ -34,7 +34,7 @@ def token_required(f):
         token = auth_header.split(" ")[1]
         try:
             data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=["HS256"])
-            current_user = {"id": data["id"], "role": data["role"]}
+            current_user = {"id": data["id"], "role": data["role"], "institution_id": data["institution_id"]}
         except jwt.ExpiredSignatureError:
             return jsonify({"message": "Token has expired!"}), 401
         except jwt.InvalidTokenError:
@@ -118,12 +118,13 @@ def get_institutions_public():
 @app.route('/institutions/<institution_id>', methods=['GET'])
 @token_required
 @roles_required("INSTITUTION_REP", "INSTRUCTOR")
-def get_institution(current_user, institution_id):
-    institution = Institution.query.get(institution_id)
+def get_institution(current_user):
+    # changed to get inst id
+    institution = Institution.query.get(current_user["institution_id"])
     if not institution:
         return jsonify({"message": "Institution not found"}), 404
 
-    balance = CreditBalance.query.filter_by(institution_id=institution_id).first()
+    balance = CreditBalance.query.filter_by(institution_id=current_user["institution_id"]).first()
     return jsonify({
         "id": institution.id,
         "name": institution.name,
@@ -135,8 +136,9 @@ def get_institution(current_user, institution_id):
 @app.route('/institutions/<institution_id>', methods=['PUT'])
 @token_required
 @roles_required("INSTITUTION_REP")
-def update_institution(current_user, institution_id):
-    institution = Institution.query.get(institution_id)
+def update_institution(current_user):
+
+    institution = Institution.query.get(current_user["institution_id"])
     if not institution:
         return jsonify({"message": "Institution not found"}), 404
 
@@ -156,10 +158,10 @@ def update_institution(current_user, institution_id):
 @app.route('/institutions/<institution_id>/balance/add', methods=['POST'])
 @token_required
 @roles_required("INSTITUTION_REP")
-def add_balance(current_user, institution_id):
+def add_balance(current_user):
     data = request.get_json()
     amount = data.get('amount')
-    institution = Institution.query.get(institution_id)
+    institution = Institution.query.get(current_user["institution_id"])
     if not institution:
         return jsonify({"message": "Institution not found"}), 404
     institution.balance += float(amount)
@@ -169,11 +171,11 @@ def add_balance(current_user, institution_id):
 @app.route('/institutions/<institution_id>/balance/deduct', methods=['POST'])
 @token_required
 @roles_required("INSTITUTION_REP", "INSTRUCTOR")
-def deduct_credits(current_user, institution_id):
+def deduct_credits(current_user):
     data = request.get_json()
     amount = data.get('amount', 0)
 
-    balance = CreditBalance.query.filter_by(institution_id=institution_id).first()
+    balance = CreditBalance.query.filter_by(institution_id=current_user["institution_id"]).first()
     if not balance:
         return jsonify({"message": "Institution not found"}), 404
 
@@ -188,6 +190,7 @@ def deduct_credits(current_user, institution_id):
 @app.route('/institutions/<institution_id>/representatives', methods=['POST'])
 @token_required
 @roles_required("INSTITUTION_REP")
+# here we keep inst id from url cause its the first time we associate with an institution
 def add_representative(current_user, institution_id):
     data = request.get_json()
     new_representative = Representative(
@@ -196,6 +199,22 @@ def add_representative(current_user, institution_id):
     )
     db.session.add(new_representative)
     db.session.commit()
+    # Update user's institution_id in user service
+    try:
+        user_service_url = f"http://user_service:8001/users/{data['user_id']}"
+        resp = requests.put(
+            user_service_url,
+            headers={
+                "Authorization": request.headers.get("Authorization"),
+                "Content-Type": "application/json"
+            },
+            json={"institution_id": institution_id}
+        )
+        if resp.status_code != 200:
+            print("Warning: Failed to persist institution_id in user service:", resp.text)
+    except Exception as e:
+        print("Error calling user service to update institution_id:", e)
+
 
     return jsonify({
         "id": new_representative.id,
@@ -206,8 +225,8 @@ def add_representative(current_user, institution_id):
 @app.route('/institutions/<institution_id>/representatives', methods=['GET'])
 @token_required
 @roles_required("INSTITUTION_REP")
-def get_representatives(current_user, institution_id):
-    representatives = Representative.query.filter_by(institution_id=institution_id).all()
+def get_representatives(current_user):
+    representatives = Representative.query.filter_by(institution_id=current_user["institution_id"]).all()
     if not representatives:
         return jsonify({"message": "No representatives found"}), 404
 
@@ -244,7 +263,8 @@ def create_course(current_user):
     course = Course(
         title=data['title'],
         code=data['code'],
-        institution_id=data['institution_id'],
+        institution_id=current_user["institution_id"], ## changed 
+                                    ## so rep can only create courses on his own inst
         instructor_id=data.get('instructor_id'),
         periods=data.get('periods', ["Χειμερινό", "Εαρινό"])
     )

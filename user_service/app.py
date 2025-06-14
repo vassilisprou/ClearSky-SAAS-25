@@ -110,7 +110,8 @@ def create_app():
 
         # Generate JWT token
         token = jwt.encode(
-            {'id': new_user.id, 'role': new_user.role, 'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=2)},
+            {'id': new_user.id, 'role': new_user.role, 'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=2),
+             "institution_id": new_user.institution_id},
             app.config['SECRET_KEY'],
             algorithm="HS256"
         )
@@ -125,15 +126,18 @@ def create_app():
         token_payload = {
             'id': user.id,
             'role': user.role,
-            'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=2)
+            'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=2),
+            "institution_id": user.institution_id
         }
-        if user.institution_id:
-            token_payload['institution_id'] = user.institution_id
+        # if user.institution_id:
+        #     token_payload['institution_id'] = user.institution_id
         token = jwt.encode(
             token_payload,
             app.config['SECRET_KEY'],
             algorithm="HS256"
         )
+        print("DEBUG: institution_id in token =", user.institution_id)
+
         return jsonify({"token": token}), 200
 
     # User endpoints
@@ -165,6 +169,8 @@ def create_app():
             user.email = data['email']
         if 'password' in data:
             user.password = generate_password_hash(data['password'], method='sha256')
+        if 'institution_id' in data:
+            user.institution_id = data['institution_id']
         db.session.commit()
         return jsonify(user.to_dict()), 200
 

@@ -19,6 +19,8 @@ class User(db.Model):
     password = db.Column(db.String(128), nullable=False)
     student_code = db.Column(db.String(20), nullable=True)
     role = db.Column(db.String(20), nullable=False, default="STUDENT")
+    institution_id = db.Column(db.String(36), nullable=True)
+
 
     def to_dict(self):
         return {
@@ -26,7 +28,8 @@ class User(db.Model):
             "username": self.username,
             "email": self.email,
             "student_code": self.student_code,
-            "role": self.role
+            "role": self.role,
+            "institution_id": self.institution_id
         }
 
 class SessionToken(db.Model):

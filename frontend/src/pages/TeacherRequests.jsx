@@ -43,7 +43,9 @@ export default function ReviewRequestsPage() {
       .then(data => {
         const instructorCourseCodes = courses.map(c => c.code);
         const filtered = data.filter(req => instructorCourseCodes.includes(req.course_code));
-        const result = filtered.map(req => {
+        const result = filtered
+        .filter(req=> req.status !== 'ADDRESSED')
+        .map(req => {
           const course = courses.find(c => c.code === req.course_code);
           return {
             ...req,

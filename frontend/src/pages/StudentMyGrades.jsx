@@ -95,7 +95,7 @@ useEffect(() => {
                 course: g.course_code || g.course_id || '—',
                 course_code: g.course_code || g.course_id || '', // <-- ΠΡΟΣΘΕΣΕ αυτό!
                 period: g.period || '—',
-                status: 'closed', // You can adjust this if you have status info
+                grade_status: g.grade_status || '-', // You can adjust this if you have status info
                 grade: {
                   total: g.grade_value,
                   questions: g.questions || []
@@ -138,6 +138,7 @@ useEffect(() => {
       console.error('Error fetching courses:', err);
     });
 }, [token]);
+
 
 
 
@@ -249,7 +250,7 @@ useEffect(() => {
                 <tr className="text-secondary border-b">
                   <td className="p-2">{courseNames[g.course_code]}</td>
                   <td className="p-2">{g.period}</td>
-                  <td className="p-2">{g.status}</td>
+                  <td className="p-2"> {g.grade_status}</td>
                   <td className="p-2">
                     <button
                       className="btn text-button"

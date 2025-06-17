@@ -261,13 +261,13 @@ useEffect(() => {
                       My Grade
                     </button>
                     <button
-                      className={`btn text-button ml-2 ${ hasReviewForCourse(g.course_code) ? 'bg-gray-400 text-gray-700 cursor-not-allowed' : ''}`}
+                      className={`btn text-button ml-2 ${ hasReviewForCourse(g.course_code) || (g.grade_status=='closed') ? 'bg-gray-400 text-gray-700 cursor-not-allowed' : ''}`}
                       onClick={() => {
                         setReviewIdx(idx);
                         setReviewText('');
                         setReviewMessage('');
                       }}
-                      disabled={hasReviewForCourse(g.course_code)} // disable if review exists
+                      disabled={hasReviewForCourse(g.course_code)||(g.grade_status=='closed')} // disable if review exists
                     >
                       {hasReviewForCourse(g.course_code) ? 'Request Submitted' : 'Request Review'}
                     </button>

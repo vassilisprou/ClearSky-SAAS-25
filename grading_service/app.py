@@ -243,6 +243,14 @@ def create_final_grades(current_user):
         sheet = GradeSheet(course_code=course_code, instructor_id=instructor_id, is_final=True)
         db.session.add(sheet)
         db.session.commit()
+            
+    # DELETE all initial sheets for this course/instructor
+    initial_sheets = GradeSheet.query.filter_by(course_code=course_code, instructor_id=instructor_id, is_final=False).all()
+    for s in initial_sheets:
+        GradeEntry.query.filter_by(sheet_id=s.id).delete()
+        GradeStatistics.query.filter_by(sheet_id=s.id).delete()
+        db.session.delete(s)
+    db.session.commit()
 
     # create entries
     entries = [

@@ -285,7 +285,11 @@ def create_final_grades(current_user):
         headers={"Authorization": request.headers.get("Authorization")}
     )
     if resp.status_code != 200:
-        return jsonify({"message": "Failed to deduct credit"}), 400
+        try:
+            msg = resp.json().get("message", "Failed to deduct credit")
+        except Exception:
+            msg = "Failed to deduct credit"
+        return jsonify({"message": msg}), 400
 
     return jsonify({
         "sheet_id":    sheet.id,

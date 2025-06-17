@@ -158,34 +158,39 @@ def update_institution(current_user):
 @app.route('/institutions/<institution_id>/balance/add', methods=['POST'])
 @token_required
 @roles_required("INSTITUTION_REP")
-def add_balance(current_user):
+def add_balance(current_user, institution_id):
     data = request.get_json()
-    amount = data.get('amount')
-    institution = Institution.query.get(current_user["institution_id"])
+    amount = float(data.get('amount', 0))
+    institution = Institution.query.get(institution_id)
     if not institution:
         return jsonify({"message": "Institution not found"}), 404
-    institution.balance += float(amount)
+    institution.balance += amount
     db.session.commit()
     return jsonify({"message": "Balance updated", "balance": institution.balance}), 200
 
 @app.route('/institutions/<institution_id>/balance/deduct', methods=['POST'])
 @token_required
 @roles_required("INSTITUTION_REP", "INSTRUCTOR")
-def deduct_credits(current_user):
+def deduct_balance(current_user, institution_id):
+    # Έλεγχοι για rep/instructor
+    if current_user["role"] == "INSTITUTION_REP":
+        if institution_id != current_user["institution_id"]:
+            return jsonify({"message": "Unauthorized: institution_id mismatch"}), 403
+    elif current_user["role"] == "INSTRUCTOR":
+        teaches = Course.query.filter_by(instructor_id=current_user["id"], institution_id=institution_id).first()
+        if not teaches:
+            return jsonify({"message": "Unauthorized: not instructor of this institution"}), 403
+
     data = request.get_json()
-    amount = data.get('amount', 0)
-
-    balance = CreditBalance.query.filter_by(institution_id=current_user["institution_id"]).first()
-    if not balance:
+    amount = float(data.get('amount', 0))
+    institution = Institution.query.get(institution_id)
+    if not institution:
         return jsonify({"message": "Institution not found"}), 404
-
-    if balance.available_credits < amount:
+    if institution.balance < amount:
         return jsonify({"message": "Not enough credits"}), 400
-
-    balance.available_credits -= amount
+    institution.balance -= amount
     db.session.commit()
-
-    return jsonify({"available_credits": balance.available_credits}), 200
+    return jsonify({"balance": institution.balance}), 200
 
 @app.route('/institutions/<institution_id>/representatives', methods=['POST'])
 @token_required

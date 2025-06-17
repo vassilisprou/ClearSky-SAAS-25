@@ -9,7 +9,8 @@ import datetime
 import uuid
 import requests
 import re
-from models import db, GradeSheet, GradeEntry, GradeStatistics, Enrollment
+import json
+from models import db, GradeSheet, GradeEntry, GradeStatistics, Enrollment, Course
 import sys
 
 # Load environment variables from .env
@@ -327,7 +328,6 @@ def get_course_stats(current_user, course_code):
             row = {"Αριθμός Μητρώου": e.student_code, "Βαθμολογία": e.grade_value}
             if e.remarks:
                 try:
-                    import json
                     row.update(json.loads(e.remarks))
                 except Exception:
                     pass
@@ -437,7 +437,6 @@ def get_students_for_course(current_user, course_code):
 def create_course(current_user):
     data = request.get_json()
     # Έλεγξε αν υπάρχει ήδη course με αυτό το code
-    from models import Course  # αν δεν έχεις ήδη κάνει import
     if Course.query.filter_by(code=data['code']).first():
         return jsonify({"message": "Course already exists"}), 400
     course = Course(
@@ -461,7 +460,6 @@ def create_course(current_user):
 @app.route('/courses', methods=['GET'])
 @token_required
 def get_courses(current_user):
-    from models import Course
     courses = Course.query.all()
     return jsonify([
         {

@@ -285,11 +285,7 @@ def create_final_grades(current_user):
         headers={"Authorization": request.headers.get("Authorization")}
     )
     if resp.status_code != 200:
-        try:
-            msg = resp.json().get("message", "Failed to deduct credit")
-        except Exception:
-            msg = "Failed to deduct credit"
-        return jsonify({"message": msg}), 400
+        return jsonify({"message": "Failed to deduct credit"}), 400
 
     return jsonify({
         "sheet_id":    sheet.id,
@@ -405,6 +401,7 @@ def get_student_grades(current_user):
             "entry_id": e.id,  # <-- Πρόσθεσε αυτό!
             "course_code": sheet.course_code,
             "grade_value": e.grade_value,
+            "grade_status": "closed" if sheet.is_final else "open",
             "remarks": e.remarks
         })
     print("Result to return:", result, file=sys.stderr)
@@ -500,6 +497,7 @@ def get_final_sheet_for_course(current_user, course_code):
         "sheet_id": sheet.id,
         "created_at": getattr(sheet, "created_at", None)
     }), 200
+
 
 def get_student_code(user_id):
     USER_SERVICE_URL = os.getenv("USER_SERVICE_URL", "http://user_service:8001")

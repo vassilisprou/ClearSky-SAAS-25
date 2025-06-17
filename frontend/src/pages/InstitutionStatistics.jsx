@@ -59,7 +59,7 @@ export default function InstitutionStatistics() {
       });
       const data = await res.json();
       if (res.ok) {
-        setStats(data.overall_stats || data);
+        setStats(data); // όλο το αντικείμενο, όχι μόνο overall_stats
       } else {
         setError(data.message || 'Could not fetch statistics');
       }
@@ -72,10 +72,6 @@ export default function InstitutionStatistics() {
 
   const periods = selectedCourse
     ? (courses.find(c => c.code === selectedCourse)?.periods || ['Χειμερινό', 'Εαρινό'])
-    : [];
-
-  const distributionData = stats?.distribution
-    ? Object.entries(stats.distribution).map(([grade, count]) => ({ grade, count }))
     : [];
 
   if (!institutionId) {
@@ -142,16 +138,19 @@ export default function InstitutionStatistics() {
 
         {error && <div className="text-red-600 mt-4">{error}</div>}
 
-        {stats && (
+        {stats?.overall_stats && (
           <div className="mt-8">
             <div className="text-primary mb-2">
-              Grade Distribution {stats.avg !== undefined && stats.avg !== null && (
-                <span className="ml-4 text-secondary">(Average: {stats.avg.toFixed(2)})</span>
+              <span className="font-bold">Συνολική Βαθμολογία</span>
+              {stats.overall_stats.avg !== undefined && (
+                <span className="ml-4 text-secondary">
+                  (Average: {stats.overall_stats.avg.toFixed(2)} | Συνολική Βαθμολογία)
+                </span>
               )}
             </div>
-            {distributionData.length > 0 ? (
+            {stats.overall_stats.distribution && Object.keys(stats.overall_stats.distribution).length > 0 ? (
               <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={distributionData}>
+                <BarChart data={Object.entries(stats.overall_stats.distribution).map(([grade, count]) => ({ grade, count }))}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="grade" />
                   <YAxis allowDecimals={false} />
@@ -164,11 +163,31 @@ export default function InstitutionStatistics() {
             )}
           </div>
         )}
-      </div>
-      <div className="box-default">
-        <div className="box-header">
-          <div className="text-primary">Message Area</div>
-        </div>
+
+        {stats?.questions_stats && Object.entries(stats.questions_stats).map(([qKey, qStats]) => (
+          <div key={qKey} className="mt-8">
+            <div className="text-primary mb-2">
+              {qStats.avg !== undefined && (
+                <span className="font-bold">
+                  (Average: {qStats.avg.toFixed(2)} | Ερώτημα {qKey.replace(/^Q0?/, '')})
+                </span>
+              )}
+            </div>
+            {qStats.distribution && Object.keys(qStats.distribution).length > 0 ? (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={Object.entries(qStats.distribution).map(([grade, count]) => ({ grade, count }))}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="grade" />
+                  <YAxis allowDecimals={false} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#82ca9d" />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="text-secondary mt-4">No distribution data available.</div>
+            )}
+          </div>
+        ))}
       </div>
     </div>
   );

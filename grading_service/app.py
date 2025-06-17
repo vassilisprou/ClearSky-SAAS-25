@@ -193,11 +193,6 @@ def create_initial_grades(current_user):
 @token_required
 @roles_required("INSTRUCTOR")
 def create_final_grades(current_user):
-    print("DEBUG: request.files:", request.files, file=sys.stderr)
-    print("DEBUG: request.form:", request.form, file=sys.stderr)
-    print("DEBUG: course_code:", request.form.get('course_code'), file=sys.stderr)
-    print("DEBUG: instructor_id:", request.form.get('instructor_id'), file=sys.stderr)
-    print("DEBUG: institution_id:", request.form.get('institution_id'), file=sys.stderr)
     if 'file' not in request.files or not request.form.get('course_code') or not request.form.get('instructor_id'):
         return jsonify({"message": "Missing required fields"}), 400
 
@@ -205,7 +200,6 @@ def create_final_grades(current_user):
     course_code = request.form['course_code']
     instructor_id = request.form['instructor_id']
     institution_id = request.form['institution_id']
-
 
     required_headers = {'Αριθμός Μητρώου', 'Βαθμολογία'}
 
@@ -223,13 +217,17 @@ def create_final_grades(current_user):
         file.stream.seek(0)
         df = pd.read_excel(file, header=header_row)
 
+        # --- ΝΕΟ: Υποστήριξη και "Βαθμολογιες" ---
+        if 'Βαθμολογία' not in df.columns and 'Βαθμολογίες' in df.columns:
+            df = df.rename(columns={'Βαθμολογίες': 'Βαθμολογία'})
+        # ----------------------------------------
+
         missing = required_headers - set(df.columns)
         if missing:
             return jsonify({"message": f"Invalid Excel format. Missing headers: {list(missing)}"}), 400
 
-        codes  = df['Αριθμός Μητρώου']
-        values = df['Βαθμολογία']
-
+        # Βρες αν υπάρχουν Q-columns
+        q_columns = [col for col in df.columns if str(col).startswith("Q")]
     except Exception as e:
         return jsonify({"message": f"Error processing Excel file: {e}"}), 400
 
@@ -253,11 +251,25 @@ def create_final_grades(current_user):
         db.session.delete(s)
     db.session.commit()
 
-    # create entries
-    entries = [
-        GradeEntry(sheet_id=sheet.id, student_code=str(c).zfill(8), grade_value=float(v))
-        for c, v in zip(codes, values)
-    ]
+    # Δημιούργησε GradeEntry για κάθε φοιτητή
+    entries = []
+    for idx, row in df.iterrows():
+        student_code = str(row['Αριθμός Μητρώου']).zfill(8)
+        # ΠΑΝΤΑ πάρε το συνολικό βαθμό από τη στήλη "Βαθμολογία"
+        grade_value = float(row['Βαθμολογία'])
+        remarks = None
+        # Αν υπάρχουν Q-columns, αποθήκευσέ τες στα remarks
+        if q_columns:
+            q_scores = {q: row[q] for q in q_columns if pd.notnull(row[q])}
+            if q_scores:
+                remarks = json.dumps(q_scores, ensure_ascii=False)
+        entry = GradeEntry(
+            sheet_id=sheet.id,
+            student_code=student_code,
+            grade_value=grade_value,  # <-- ΕΔΩ ο συνολικός βαθμός
+            remarks=remarks           # <-- ΕΔΩ τα Q-columns (αν υπάρχουν)
+        )
+        entries.append(entry)
     db.session.bulk_save_objects(entries)
     db.session.commit()
 
@@ -317,28 +329,47 @@ def get_sheet(current_user, sheet_id):
 @token_required
 @roles_required("INSTRUCTOR", "STUDENT", "INSTITUTION_REP")
 def get_course_stats(current_user, course_code):
-    sheets = GradeSheet.query.filter_by(course_code=course_code, is_final=True).all()
-    if not sheets:
-        return jsonify({"message": "No final sheets found for this course"}), 404
+    # Βρες το πιο πρόσφατο τελικό sheet
+    sheet = GradeSheet.query.filter_by(course_code=course_code, is_final=True).order_by(GradeSheet.id.desc()).first()
+    if not sheet:
+        return jsonify({"message": "No final sheet found for this course"}), 404
 
+    # Πάρε τα αποθηκευμένα overall στατιστικά από τη βάση
+    stats = GradeStatistics.query.filter_by(sheet_id=sheet.id).first()
+    if not stats:
+        return jsonify({"message": "No statistics found"}), 404
+
+    # Πάρε όλα τα GradeEntry για το sheet για να υπολογίσεις τα per-question στατιστικά
+    entries = GradeEntry.query.filter_by(sheet_id=sheet.id).all()
+    import json
     all_entries = []
-    for sheet in sheets:
-        entries = GradeEntry.query.filter_by(sheet_id=sheet.id).all()
-        for e in entries:
-            row = {"Αριθμός Μητρώου": e.student_code, "Βαθμολογία": e.grade_value}
-            if e.remarks:
-                try:
-                    row.update(json.loads(e.remarks))
-                except Exception:
-                    pass
-            all_entries.append(row)
+    for e in entries:
+        row = {"Αριθμός Μητρώου": e.student_code, "Βαθμολογία": e.grade_value}
+        if e.remarks:
+            try:
+                row.update(json.loads(e.remarks))
+            except Exception:
+                pass
+        all_entries.append(row)
 
-    if not all_entries:
-        return jsonify({"message": "No grades found"}), 404
-
+    import pandas as pd
     df = pd.DataFrame(all_entries)
-    stats = compute_statistics_analytical(df)
-    return jsonify({"course_code": course_code, **stats}), 200
+    questions_stats = {}
+    if not df.empty:
+        q_columns = [col for col in df.columns if str(col).startswith("Q")]
+        for q in q_columns:
+            q_df = df[[q]].rename(columns={q: 'grade_value'}).dropna()
+            questions_stats[q] = compute_statistics(q_df)
+
+    return jsonify({
+        "course_code": course_code,
+        "overall_stats": {
+            "avg": stats.avg,
+            "median": stats.median,
+            "distribution": stats.distribution
+        },
+        "questions_stats": questions_stats
+    }), 200
 
 @app.route('/student/enroll', methods=['POST'])
 @token_required

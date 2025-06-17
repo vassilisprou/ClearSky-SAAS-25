@@ -124,8 +124,11 @@ export default function TeacherStatistics() {
         {stats?.overall_stats && (
           <div className="mt-8">
             <div className="text-primary mb-2">
-              Grade Distribution {stats.overall_stats.avg !== undefined && (
-                <span className="ml-4 text-secondary">(Average: {stats.overall_stats.avg.toFixed(2)})</span>
+              <span className="font-bold">Συνολική Βαθμολογία</span>
+              {stats.overall_stats.avg !== undefined && (
+                <span className="ml-4 text-secondary">
+                  (Average: {stats.overall_stats.avg.toFixed(2)} | Συνολική Βαθμολογία)
+                </span>
               )}
             </div>
             {stats.overall_stats.distribution && Object.keys(stats.overall_stats.distribution).length > 0 ? (
@@ -147,8 +150,10 @@ export default function TeacherStatistics() {
         {stats?.questions_stats && Object.entries(stats.questions_stats).map(([qKey, qStats]) => (
           <div key={qKey} className="mt-8">
             <div className="text-primary mb-2">
-              {qKey} Distribution {qStats.avg !== undefined && (
-                <span className="ml-4 text-secondary">(Average: {qStats.avg.toFixed(2)})</span>
+              {qStats.avg !== undefined && (
+                <span className="font-bold">
+                  (Average: {qStats.avg.toFixed(2)} | Ερώτημα {qKey.replace(/^Q0?/, '')})
+                </span>
               )}
             </div>
             {qStats.distribution && Object.keys(qStats.distribution).length > 0 ? (

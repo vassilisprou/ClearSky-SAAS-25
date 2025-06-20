@@ -173,6 +173,23 @@ export default function ReviewRequestsPage() {
                               </select>
                             </div>
                           </div>
+                          {formData.action === 'partial'|| formData.action =='accept' && (
+                            <div>
+                              <label className="text-secondary">New Grade</label>
+                              <div>
+                                <input
+                                  type="number"
+                                  name="new_grade"
+                                  min="0"
+                                  max="10"
+                                  value={formData.new_grade || ''}
+                                  onChange={handleChange}
+                                  className="box-form"
+                                  placeholder="Enter new grade"
+                                />
+                              </div>
+                            </div>
+                          )}
 
                           <div>
                             <label className="text-secondary">Instructor's Message</label>

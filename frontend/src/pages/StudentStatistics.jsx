@@ -122,11 +122,11 @@ export default function StudentStatistics() {
 
         {stats?.overall_stats && (
           <div className="mt-8">
-            <div className="text-primary mb-2">
-              <span className="font-bold">Συνολική Βαθμολογία</span>
+            <div className="mb-2">
+              <span className="text-secondary font-bold">Συνολική Βαθμολογία </span>
               {stats.overall_stats.avg !== undefined && (
                 <span className="ml-4 text-secondary">
-                  (Average: {stats.overall_stats.avg.toFixed(2)} | Συνολική Βαθμολογία)
+                  (Average: {stats.overall_stats.avg.toFixed(2)})
                 </span>
               )}
             </div>
@@ -148,10 +148,13 @@ export default function StudentStatistics() {
 
         {stats?.questions_stats && Object.entries(stats.questions_stats).map(([qKey, qStats]) => (
           <div key={qKey} className="mt-8">
-            <div className="text-primary mb-2">
+            <div className="mb-2">
+              <span className="text-secondary font-bold">
+                Ερώτημα {qKey.replace(/^Q0?/, '')} 
+              </span>
               {qStats.avg !== undefined && (
-                <span className="font-bold">
-                  (Average: {qStats.avg.toFixed(2)} | Ερώτημα {qKey.replace(/^Q0?/, '')})
+                <span className="ml-4 text-secondary">
+                  (Average: {qStats.avg.toFixed(2)})
                 </span>
               )}
             </div>

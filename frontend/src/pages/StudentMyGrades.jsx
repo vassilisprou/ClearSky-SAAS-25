@@ -94,6 +94,8 @@ useEffect(() => {
                 entry_id: g.entry_id,
                 course: g.course_code || g.course_id || '—',
                 course_code: g.course_code || g.course_id || '', // <-- ΠΡΟΣΘΕΣΕ αυτό!
+                year: g.year || '—',
+                exam_type: g.exam_type || '—',
                 period: g.period || '—',
                 grade_status: g.grade_status || '-', // You can adjust this if you have status info
                 grade: {
@@ -232,6 +234,7 @@ useEffect(() => {
           <thead>
             <tr className="text-secondary border-b border-gray-400">
               <th className="p-2">Course</th>
+              <th className="p-2">Year</th>
               <th className="p-2">Period</th>
               <th className="p-2">Status</th>
               <th className="p-2">Actions</th>
@@ -249,7 +252,8 @@ useEffect(() => {
               <React.Fragment key={g.course + g.period + idx}>
                 <tr className="text-secondary border-b">
                   <td className="p-2">{courseNames[g.course_code]}</td>
-                  <td className="p-2">{g.period}</td>
+                  <td className="p-2">{g.year}</td>
+                  <td className="p-2">{g.exam_type}</td>
                   <td className="p-2"> {g.grade_status}</td>
                   <td className="p-2">
                     <button
@@ -337,8 +341,10 @@ useEffect(() => {
                             })()}
                           </div>
                         )}
+                        </div>
                         {/* Φόρμα αναθεώρησης */}
                         {reviewIdx === idx && (
+                          <div className="box-default mt-2 p-4 text-secondary">
                           <form
                             onSubmit={async (e) => {
                               e.preventDefault();
@@ -391,8 +397,9 @@ useEffect(() => {
                             </button>
                             {reviewMessage && <div className="text-secondary mt-2">{reviewMessage}</div>}
                           </form>
+                          </div>
                         )}
-                      </div>
+                     
                     </td>
                   </tr>
                 )}

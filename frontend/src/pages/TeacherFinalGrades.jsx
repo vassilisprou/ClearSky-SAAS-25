@@ -66,6 +66,8 @@ export default function FinalGrades() {
     data.append('file', file);
     data.append('course_code', formData.course);
     data.append('period', formData.period);
+    data.append('year', formData.year);
+    data.append('exam_type', formData.exam_type);
     data.append('instructor_id', instructorId);
     data.append('institution_id', institutionId);
 
@@ -174,6 +176,47 @@ export default function FinalGrades() {
                 <option value="">Select Period</option>
                 <option value="Χειμερινό">Χειμερινό</option>
                 <option value="Εαρινό">Εαρινό</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="year" className="text-secondary">Year</label>
+            <div>
+              <select
+                name="year"
+                id="year"
+                value={formData.year}
+                onChange={handleInputChange}
+                required
+                className="box-form"
+              >
+                <option value="">Select Year</option>
+                {[...Array(6)].map((_, i) => {
+                  const year = new Date().getFullYear() - i;
+                  return (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="exam_type" className="text-secondary">Exam Type</label>
+            <div>
+              <select
+                name="exam_type"
+                id="exam_type"
+                value={formData.exam_type}
+                onChange={handleInputChange}
+                required
+                className="box-form"
+              >
+                <option value="">Select Exam Type</option>
+                <option value="Κανονική">Κανονική</option>
+                <option value="Επαναληπτική">Επαναληπτική</option>
+                <option value="Επι Πτυχίω">Επι Πτυχίω</option>
               </select>
             </div>
           </div>

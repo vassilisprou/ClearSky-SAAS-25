@@ -3,7 +3,15 @@ import Header from '../components/Header_Teacher';
 import '../components/boxStyles.css';
 import '../components/textStyles.css';
 import '../components/buttonStyles.css';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  ResponsiveContainer
+} from 'recharts';
 
 export default function TeacherMyCourses() {
   const [courses, setCourses] = useState([]);
@@ -18,9 +26,9 @@ export default function TeacherMyCourses() {
   // Fetch courses
   useEffect(() => {
     fetch('http://localhost:8080/api/institution_service/instructor/courses', {
-      headers: { 'Authorization': 'Bearer ' + token }
+      headers: { Authorization: 'Bearer ' + token }
     })
-      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(res => (res.ok ? res.json() : Promise.reject()))
       .then(data => setCourses(Array.isArray(data) ? data : []))
       .catch(() => setCourses([]));
   }, [token]);
@@ -30,58 +38,82 @@ export default function TeacherMyCourses() {
     setSelectedCourseObj(courses.find(c => c.code === selectedCourse) || null);
   }, [selectedCourse, courses]);
 
-  // Fetch initial/final dates per period for selected course
+  // Fetch initial/final dates
   useEffect(() => {
     if (!selectedCourseObj) {
       setPeriodDates([]);
       return;
     }
-    const periods = selectedCourseObj.periods || ['Χειμερινό', 'Εαρινό'];
-    Promise.all(periods.map(async (period) => {
-      let initialDate = '';
-      let finalDate = '';
-      try {
-        const resInit = await fetch(
-          `http://localhost:8080/api/grading_service/grades/initial/${selectedCourseObj.code}`,
-          { headers: { 'Authorization': 'Bearer ' + token } }
-        );
-        if (resInit.ok) {
-          const data = await resInit.json();
-          initialDate = data.created_at || '';
-        }
-      } catch {
-        // ignore
+
+    const fetchDates = async () => {
+  try {
+    const [resInit, resFinal] = await Promise.all([
+      fetch(`http://localhost:8080/api/grading_service/grades/initial/${selectedCourseObj.code}`, {
+        headers: { Authorization: 'Bearer ' + token }
+      }),
+      fetch(`http://localhost:8080/api/grading_service/grades/final/${selectedCourseObj.code}`, {
+        headers: { Authorization: 'Bearer ' + token }
+      })
+    ]);
+
+    const initialData = resInit.ok ? await resInit.json() : [];
+    const finalData = resFinal.ok ? await resFinal.json() : [];
+
+    if (!Array.isArray(initialData) || !Array.isArray(finalData)) {
+      throw new Error("One or both responses are not arrays.");
+    }
+
+    const combined = {};
+
+    for (const sheet of initialData) {
+      const key = `${sheet.year}-${sheet.exam_type}`;
+      combined[key] = {
+        year: sheet.year,
+        exam_type: sheet.exam_type,
+        initialDate: sheet.created_at,
+        finalDate: null
+      };
+    }
+
+    for (const sheet of finalData) {
+      const key = `${sheet.year}-${sheet.exam_type}`;
+      if (combined[key]) {
+        combined[key].finalDate = sheet.created_at;
+      } else {
+        combined[key] = {
+          year: sheet.year,
+          exam_type: sheet.exam_type,
+          initialDate: null,
+          finalDate: sheet.created_at
+        };
       }
-      try {
-        const resFinal = await fetch(
-          `http://localhost:8080/api/grading_service/grades/final/${selectedCourseObj.code}`,
-          { headers: { 'Authorization': 'Bearer ' + token } }
-        );
-        if (resFinal.ok) {
-          const data = await resFinal.json();
-          finalDate = data.created_at || '';
-        }
-      } catch {
-        // ignore
-      }
-      return { period, initialDate, finalDate };
-    })).then(setPeriodDates);
+    }
+
+    setPeriodDates(Object.values(combined));
+  } catch (err) {
+    console.error('Error fetching dates:', err);
+    setPeriodDates([]);
+  }
+};
+
+    fetchDates();
   }, [selectedCourseObj, token]);
 
-  // Fetch stats when selectedCourse changes
-  useEffect(() => {
-    if (!selectedCourseObj) {
+  const fetchStatsForPeriod = async (year, examType) => {
+    if (!selectedCourseObj) return;
+
+    try {
+     const res = await fetch(
+        `http://localhost:8080/api/grading_service/grades/stats/${selectedCourseObj.code}?year=${year}&exam_type=${encodeURIComponent(examType)}`,
+        { headers: { 'Authorization': 'Bearer ' + token } }
+      );
+      const data = await res.json();
+      setStats(data || null);
+    } catch (err) {
+      console.error('Failed to fetch stats', err);
       setStats(null);
-      return;
     }
-    fetch(
-      `http://localhost:8080/api/grading_service/grades/stats/${selectedCourseObj.code}`,
-      { headers: { 'Authorization': 'Bearer ' + token } }
-    )
-      .then(res => res.ok ? res.json() : null)
-      .then(data => setStats(data?.overall_stats || null))
-      .catch(() => setStats(null));
-  }, [selectedCourseObj, token]);
+  };
 
   return (
     <div className="min-h-screen bg-gray-100 px-4 py-8">
@@ -105,42 +137,62 @@ export default function TeacherMyCourses() {
             ))}
           </select>
         </div>
+
         {selectedCourseObj && (
           <table className="w-full mt-4 text-left border-collapse">
             <thead>
               <tr className="text-secondary border-b border-gray-400">
-                <th className="p-2">Exam Period</th>
-                <th className="p-2">Initial Grades Submission</th>
-                <th className="p-2">Final Grades Submission</th>
+                <th className="p-2">Year</th>
+                <th className="p-2">Exam Type</th>
+                <th className="p-2">Initial Submission</th>
+                <th className="p-2">Final Submission</th>
+                <th className="p-2">Stats</th>
               </tr>
             </thead>
             <tbody>
-              {periodDates.map(({ period, initialDate, finalDate }, idx) => (
+              {periodDates.map(({ year, exam_type, initialDate, finalDate }, idx) => (
                 <tr key={idx} className="text-secondary">
-                  <td className="p-2">{period}</td>
+                  <td className="p-2">{year}</td>
+                  <td className="p-2">{exam_type}</td>
                   <td className="p-2">{initialDate ? new Date(initialDate).toLocaleString() : '—'}</td>
                   <td className="p-2">{finalDate ? new Date(finalDate).toLocaleString() : '—'}</td>
+                  <td className="p-2">
+                    <button
+                      className="btn-primary text-button"
+                      onClick={() => fetchStatsForPeriod(year, exam_type)}
+                    >
+                      Show Statistics
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
-      {/* Εμφάνιση διαγράμματος στατιστικών */}
-      {selectedCourseObj && stats && (
+
+       {selectedCourseObj && stats && (
         <div className="box-default max-w-4xl mx-auto mt-6">
           <div className="box-header">
             <div className="text-primary">Statistics Diagram</div>
           </div>
           <div className="mt-4">
             <div className="text-primary mb-2">
-              Grade Distribution {stats.avg !== undefined && stats.avg !== null && (
-                <span className="ml-4 text-secondary">(Average: {stats.avg.toFixed(2)})</span>
+              Grade Distribution{' '}
+              {stats.overall_stats?.avg !== undefined && stats.overall_stats?.avg !== null && (
+                <span className="ml-4 text-secondary">
+                  (Average: {stats.overall_stats.avg.toFixed(2)})
+                </span>
               )}
             </div>
-            {stats.distribution && Object.keys(stats.distribution).length > 0 ? (
+            {stats.overall_stats?.distribution && Object.keys(stats.overall_stats.distribution).length > 0 ? (
               <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={Object.entries(stats.distribution).map(([grade, count]) => ({ grade, count }))}>
+                <BarChart
+                  data={Object.entries(stats.overall_stats.distribution).map(([grade, count]) => ({
+                    grade,
+                    count
+                  }))}
+                >
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="grade" />
                   <YAxis allowDecimals={false} />
@@ -154,7 +206,7 @@ export default function TeacherMyCourses() {
           </div>
         </div>
       )}
-      {/* Message Area */}
+
       <div className="box-default">
         <div className="box-header">
           <div className="text-primary">Message Area</div>
@@ -164,7 +216,6 @@ export default function TeacherMyCourses() {
           {message && <div className="text-green-600">{message}</div>}
         </div>
       </div>
-      {/* Ανέβασμα βαθμών μπορεί να μείνει αν το χρειάζεσαι */}
     </div>
   );
 }

@@ -13,6 +13,11 @@ class GradeSheet(db.Model):
     instructor_id = db.Column(db.String(36), nullable=False)
     is_final = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    year = db.Column(db.Integer, nullable=False)
+    exam_type = db.Column(
+        db.Enum('Κανονική', 'Επαναληπτική', 'Επι Πτυχίω', name='exam_type_enum'),
+        nullable=False
+    )
 
 class GradeEntry(db.Model):
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

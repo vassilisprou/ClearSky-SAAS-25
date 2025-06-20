@@ -9,7 +9,8 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContaine
 export default function InstitutionStatistics() {
   const [courses, setCourses] = useState([]);
   const [selectedCourse, setSelectedCourse] = useState('');
-  const [selectedPeriod, setSelectedPeriod] = useState('');
+  const [year, setYear] = useState('');
+  const [examType, setExamType] = useState('');
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -34,16 +35,24 @@ export default function InstitutionStatistics() {
 
   const handleCourseChange = (e) => {
     setSelectedCourse(e.target.value);
-    setSelectedPeriod('');
+    setYear('');
+    setExamType('');
     setStats(null);
     setError('');
   };
 
-  const handlePeriodChange = (e) => {
-    setSelectedPeriod(e.target.value);
+const handleYearChange = (e) => {
+    setYear(e.target.value);
     setStats(null);
     setError('');
   };
+
+  const handleExamTypeChange = (e) => {
+    setExamType(e.target.value);
+    setStats(null);
+    setError('');
+  };
+
 
   const handleShowStats = async () => {
     if (!selectedCourse) {
@@ -54,7 +63,7 @@ export default function InstitutionStatistics() {
     setStats(null);
     setError('');
     try {
-      const res = await fetch(`http://localhost:8080/api/grading_service/grades/stats/${selectedCourse}`, {
+      const res = await fetch(`http://localhost:8080/api/grading_service/grades/stats/${selectedCourse}?year=${year}&exam_type=${encodeURIComponent(examType)}`, {
         headers: { 'Authorization': 'Bearer ' + token }
       });
       const data = await res.json();
@@ -70,9 +79,7 @@ export default function InstitutionStatistics() {
     }
   };
 
-  const periods = selectedCourse
-    ? (courses.find(c => c.code === selectedCourse)?.periods || ['Χειμερινό', 'Εαρινό'])
-    : [];
+  
 
   if (!institutionId) {
     return (
@@ -115,21 +122,46 @@ export default function InstitutionStatistics() {
               </select>
             </div>
             <div className="flex-1">
-              <label htmlFor="period" className="text-secondary">Period</label>
+              <label htmlFor="year" className="text-secondary">Year</label>
+            <div>
               <select
-                name="period"
-                id="period"
-                value={selectedPeriod}
-                onChange={handlePeriodChange}
-                className="box-form w-full"
-                disabled={!selectedCourse}
+                name="year"
+                id="year"
+                value={year}
+                onChange={handleYearChange}
+                required
+                className="box-form"
               >
-                <option value="">Select Period</option>
-                {periods.map((period, idx) => (
-                  <option key={idx} value={period}>{period}</option>
-                ))}
+                <option value="">Select Year</option>
+                {[...Array(6)].map((_, i) => {
+                  const year = new Date().getFullYear() - i;
+                  return (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  );
+                })}
               </select>
             </div>
+          </div>
+          <div className="flex-1">
+            <label htmlFor="exam_type" className="text-secondary">Exam Type</label>
+            <div>
+              <select
+                name="exam_type"
+                id="exam_type"
+                value={examType}
+                onChange={handleExamTypeChange}
+                required
+                className="box-form"
+              >
+                <option value="">Select Exam Type</option>
+                <option value="Κανονική">Κανονική</option>
+                <option value="Επαναληπτική">Επαναληπτική</option>
+                <option value="Επι Πτυχίω">Επι Πτυχίω</option>
+              </select>
+            </div>
+          </div>
           </div>
           <button type="submit" className="btn-primary text-button mt-4" disabled={loading}>
             {loading ? 'Loading...' : 'Show Statistics'}

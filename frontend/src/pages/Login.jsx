@@ -93,14 +93,6 @@ export default function Login() {
             <button
               type="button"
               className="btn-primary text-button"
-              onClick={() => alert('Google login not implemented')}
-            >
-              Login with Google
-            </button>
-            <label className="text-secondary"> or </label>
-            <button
-              type="button"
-              className="btn-primary text-button"
               onClick={() => navigate('/register')}
             >
               Create Account

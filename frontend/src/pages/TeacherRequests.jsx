@@ -85,6 +85,7 @@ export default function ReviewRequestsPage() {
     body.append('action', formData.action);
     body.append('message', formData.message);
     if (formData.attachment) body.append('attachment', formData.attachment);
+    body.append('new_grade', formData.new_grade || '');
 
     try {
       const res = await fetch(`http://localhost:8080/api/review_service/reviews/${req.id}/reply`, {

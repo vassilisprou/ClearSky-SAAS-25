@@ -124,6 +124,8 @@ def create_initial_grades(current_user):
     course_code = request.form['course_code']
     instructor_id = request.form['instructor_id']
     institution_id = request.form['institution_id']
+    year= request.form['year']
+    exam_type = request.form['exam_type']
 
 
     required_headers = {'Αριθμός Μητρώου', 'Βαθμολογία'}
@@ -155,7 +157,7 @@ def create_initial_grades(current_user):
         return jsonify({"message": f"Error processing Excel file: {e}"}), 400
 
     # create sheet
-    sheet = GradeSheet(course_code=course_code, instructor_id=instructor_id, is_final=False)
+    sheet = GradeSheet(course_code=course_code, instructor_id=instructor_id, is_final=False,year=year, exam_type=exam_type)
     db.session.add(sheet)
     db.session.commit()
 
@@ -200,6 +202,8 @@ def create_final_grades(current_user):
     course_code = request.form['course_code']
     instructor_id = request.form['instructor_id']
     institution_id = request.form['institution_id']
+    year= request.form['year']
+    exam_type = request.form['exam_type']
 
     required_headers = {'Αριθμός Μητρώου', 'Βαθμολογία'}
 
@@ -233,18 +237,18 @@ def create_final_grades(current_user):
 
     # find or create final sheet
     sheet = GradeSheet.query.filter_by(
-        course_code=course_code, instructor_id=instructor_id, is_final=True
+        course_code=course_code, instructor_id=instructor_id, is_final=True,year=year, exam_type=exam_type
     ).first()
     if sheet:
         GradeEntry.query.filter_by(sheet_id=sheet.id).delete()
         GradeStatistics.query.filter_by(sheet_id=sheet.id).delete()
     else:
-        sheet = GradeSheet(course_code=course_code, instructor_id=instructor_id, is_final=True)
+        sheet = GradeSheet(course_code=course_code, instructor_id=instructor_id, is_final=True,year=year, exam_type=exam_type)
         db.session.add(sheet)
         db.session.commit()
             
     # DELETE all initial sheets for this course/instructor
-    initial_sheets = GradeSheet.query.filter_by(course_code=course_code, instructor_id=instructor_id, is_final=False).all()
+    initial_sheets = GradeSheet.query.filter_by(course_code=course_code, instructor_id=instructor_id, is_final=False,year=year, exam_type=exam_type).all()
     for s in initial_sheets:
         GradeEntry.query.filter_by(sheet_id=s.id).delete()
         GradeStatistics.query.filter_by(sheet_id=s.id).delete()
@@ -321,6 +325,8 @@ def get_sheet(current_user, sheet_id):
         "course_code": sheet.course_code,
         "instructor_id": sheet.instructor_id,
         "is_final": sheet.is_final,
+        "year":sheet.year,
+        "exam_type": sheet.exam_type,
         "entries": [{"student_code": e.student_code, "grade_value": e.remarks} for e in entries],
         "stats": {"avg": stats.avg, "median": stats.median, "distribution": stats.distribution}
     }), 200
@@ -329,8 +335,14 @@ def get_sheet(current_user, sheet_id):
 @token_required
 @roles_required("INSTRUCTOR", "STUDENT", "INSTITUTION_REP")
 def get_course_stats(current_user, course_code):
+    year = request.args.get('year', type=int)
+    exam_type = request.args.get('exam_type')
+
+    if not year or not exam_type:
+        return jsonify({"message": "Missing year or exam_type"}), 400
+    
     # Βρες το πιο πρόσφατο τελικό sheet
-    sheet = GradeSheet.query.filter_by(course_code=course_code, is_final=True).order_by(GradeSheet.id.desc()).first()
+    sheet = GradeSheet.query.filter_by(course_code=course_code, is_final=True,year=year, exam_type=exam_type).order_by(GradeSheet.id.desc()).first()
     if not sheet:
         return jsonify({"message": "No final sheet found for this course"}), 404
 
@@ -431,6 +443,8 @@ def get_student_grades(current_user):
         result.append({
             "entry_id": e.id,  # <-- Πρόσθεσε αυτό!
             "course_code": sheet.course_code,
+            "year": sheet.year,
+            "exam_type": sheet.exam_type,
             "grade_value": e.grade_value,
             "grade_status": "closed" if sheet.is_final else "open",
             "remarks": e.remarks
@@ -456,7 +470,7 @@ def get_all_enrollments(current_user):
 @token_required
 @roles_required("INSTRUCTOR")
 def get_students_for_course(current_user, course_code):
-    sheets = GradeSheet.query.filter_by(course_code=course_code, instructor_id=current_user["id"]).all()
+    sheets = GradeSheet.query.filter_by(course_code=course_code, instructor_id=current_user["id"],year=year, exam_type=exam_type).all()
     student_ids = set()
     for sheet in sheets:
         entries = GradeEntry.query.filter_by(sheet_id=sheet.id).all()
@@ -505,29 +519,43 @@ def get_courses(current_user):
         for c in courses
     ]), 200
 
+
 @app.route('/grades/initial/<course_code>', methods=['GET'])
 @token_required
 @roles_required("INSTRUCTOR")
-def get_initial_sheet_for_course(current_user, course_code):
-    sheet = GradeSheet.query.filter_by(course_code=course_code, is_final=False).order_by(GradeSheet.id.desc()).first()
-    if not sheet:
-        return jsonify({"message": "No initial sheet found"}), 404
-    return jsonify({
-        "sheet_id": sheet.id,
-        "created_at": getattr(sheet, "created_at", None)
-    }), 200
+def get_initial_sheets_for_course(current_user, course_code):
+    sheets = GradeSheet.query.filter_by(course_code=course_code, is_final=False).all()
+    if not sheets:
+        return jsonify([]), 200  # Empty array is fine
+
+    return jsonify([
+        {
+            "sheet_id": sheet.id,
+            "year": sheet.year,
+            "exam_type": sheet.exam_type,
+            "created_at": getattr(sheet, "created_at", None)
+        }
+        for sheet in sheets
+    ]), 200
+
 
 @app.route('/grades/final/<course_code>', methods=['GET'])
 @token_required
 @roles_required("INSTRUCTOR")
-def get_final_sheet_for_course(current_user, course_code):
-    sheet = GradeSheet.query.filter_by(course_code=course_code, is_final=True).order_by(GradeSheet.id.desc()).first()
-    if not sheet:
-        return jsonify({"message": "No final sheet found"}), 404
-    return jsonify({
-        "sheet_id": sheet.id,
-        "created_at": getattr(sheet, "created_at", None)
-    }), 200
+def get_final_sheets_for_course(current_user, course_code):
+    sheets = GradeSheet.query.filter_by(course_code=course_code, is_final=True).all()
+    if not sheets:
+        return jsonify([]), 200
+
+    return jsonify([
+        {
+            "sheet_id": sheet.id,
+            "year": sheet.year,
+            "exam_type": sheet.exam_type,
+            "created_at": getattr(sheet, "created_at", None)
+        }
+        for sheet in sheets
+    ]), 200
 
 
 def get_student_code(user_id):

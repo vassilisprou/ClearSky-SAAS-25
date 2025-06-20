@@ -178,7 +178,7 @@ def reply_review_request(user_data, request_id):
     comments = request.form.get('message', '')
     action = request.form.get('action', '')
     attachment = request.files.get('attachment')
-    new_grade_value = request.form.get('new_grade_value')
+    new_grade_value = request.form.get('new_grade')
     instructor_id = user_data.get('id')
 
     # Αποθήκευσε το attachment αν υπάρχει (προαιρετικά)

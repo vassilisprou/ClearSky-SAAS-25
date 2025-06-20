@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Header from '../components/Header_Institution';
 import '../components/boxStyles.css';
 import '../components/textStyles.css';
@@ -20,19 +20,14 @@ export default function InstitutionUserManagement() {
   });
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [institutions, setInstitutions] = useState([]);
-  const [selectedInstitution, setSelectedInstitution] = useState('');
-  const [associateMsg, setAssociateMsg] = useState('');
   const token = localStorage.getItem('token');
+  let myInstitutionId = '';
 
-  useEffect(() => {
-    fetch('http://localhost:8080/api/institution_service/institutions', {
-      headers: { 'Authorization': 'Bearer ' + token }
-    })
-      .then(res => res.ok ? res.json() : [])
-      .then(data => setInstitutions(Array.isArray(data) ? data : []));
-  }, [token]);
-
+  try {
+    myInstitutionId = JSON.parse(atob(token.split('.')[1])).institution_id;
+  } catch {
+    myInstitutionId = '';
+  }
 
   // Handlers για κάθε φόρμα
   const handleCreateUserChange = (e) => {
@@ -63,6 +58,7 @@ export default function InstitutionUserManagement() {
       email: createUserData.email,
       password: createUserData.password,
       role,
+      institution_id: myInstitutionId, // <-- παίρνουμε institution_id από το token
       ...(role === 'STUDENT' && { student_code: createUserData.id }),
     };
 
@@ -117,42 +113,6 @@ export default function InstitutionUserManagement() {
       }
     } catch {
       setError('Network error');
-    }
-  };
-
-  // Συνάρτηση για συσχέτιση rep με institution
-  const handleAssociate = async () => {
-    setAssociateMsg('');
-    if (!selectedInstitution) {
-      setAssociateMsg('Please select an institution.');
-      return;
-    }
-    try {
-      // Πάρε το user_id του rep από το token
-      const userId = JSON.parse(atob(token.split('.')[1])).id;
-      const res = await fetch(
-        `http://localhost:8080/api/institution_service/institutions/${selectedInstitution}/representatives`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': 'Bearer ' + token,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ user_id: userId })
-        }
-      );
-      if (res.ok) {
-        setAssociateMsg('Successfully associated with institution! Please login again.');
-        // Redirect to login page after short delay
-        setTimeout(() => {
-          window.location.href = "/";
-        }, 1500); // 1.5 seconds delay for user to see the message
-      } else {
-        const data = await res.json();
-        setAssociateMsg(data.message || 'Association failed');
-      }
-    } catch {
-      setAssociateMsg('Network error');
     }
   };
 
@@ -295,55 +255,18 @@ export default function InstitutionUserManagement() {
         </form>
       </div>
 
-      {/* Associate Rep */}
-      <div className="box-default max-w-lg mx-auto mt-6">
-        <div className="box-header">
-          <div className="text-primary">Associate Yourself with Institution</div>
-        </div>
-        <div className="space-y-4 mt-4">
-          <label className="text-secondary" htmlFor="associate_institution">
-            Institution
-          </label>
-          <div>
-            <select
-              name="associate_institution"
-              id="associate_institution"
-              value={selectedInstitution}
-              onChange={e => setSelectedInstitution(e.target.value)}
-              required
-              className="box-form"
-            >
-              <option value="">Institution</option>
-              {institutions.map(inst => (
-                <option key={inst.id} value={inst.id}>
-                  {inst.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <button className="btn-primary text-button" onClick={handleAssociate}>
-            Associate
-          </button>
-        </div>
-      </div>
-
       {/* Message Area */}
       <div className="box-default">
         <div className="box-header">
           <div className="text-primary">Message Area</div>
         </div>
-        {(message || error || associateMsg) && (
+        {(message || error) && (
           <div className="mt-4">
             {message && (
               <div className="text-green-600 font-semibold">{message}</div>
             )}
             {error && (
               <div className="text-red-600 font-semibold">{error}</div>
-            )}
-            {associateMsg && (
-              <div className={associateMsg.toLowerCase().includes('success') ? "text-green-600 font-semibold" : "text-red-600 font-semibold"}>
-                {associateMsg}
-              </div>
             )}
           </div>
         )}

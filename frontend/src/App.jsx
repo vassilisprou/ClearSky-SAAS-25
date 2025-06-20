@@ -39,7 +39,6 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      {/* Αν θέλεις, μπορείς να προσθέσεις εδώ routes για demo */}
     </Routes>
   );
 }

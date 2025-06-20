@@ -313,7 +313,28 @@ useEffect(() => {
                         )}
                         {g.remarks && (
                           <div className="mt-2">
-                            <strong>Remarks:</strong> {g.remarks}
+                            <strong>Remarks:</strong>
+                            {(() => {
+                              let parsed;
+                              try {
+                                parsed = typeof g.remarks === 'string' ? JSON.parse(g.remarks) : g.remarks;
+                              } catch {
+                                parsed = null;
+                              }
+                              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                                return (
+                                  <ul className="ml-4">
+                                    {Object.entries(parsed).map(([key, value]) => (
+                                      <li key={key}>
+                                        <strong>{key}:</strong> {value}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                );
+                              }
+                              // Αν δεν είναι JSON, δείξε το ως έχει
+                              return <span className="ml-2">{g.remarks}</span>;
+                            })()}
                           </div>
                         )}
                         {/* Φόρμα αναθεώρησης */}

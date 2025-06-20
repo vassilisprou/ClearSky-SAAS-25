@@ -34,7 +34,7 @@ export default function Login() {
         setMessage('Login successful!');
         if (role === 'STUDENT') navigate('/studentmygrades');
         else if (role === 'INSTRUCTOR') navigate('/teachermycourses');
-        else if (role === 'INSTITUTION_REP') navigate('/institutionaccounts');
+        else if (role === 'INSTITUTION_REP') navigate('/institution');
         else navigate('/');
       } else {
         setError(data.message || 'Login failed');

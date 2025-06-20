@@ -216,8 +216,8 @@ export default function ReviewRequestsPage() {
                               Upload Reply Attachment
                             </button>
                           </div>
-                          {success && <div className="text-green-600 mt-2">{success}</div>}
-                          {error && <div className="text-red-600 mt-2">{error}</div>}
+                          {success && <div className="text-green-600">{success}</div>}
+                          {error && <div className="text-red-600">{error}</div>}
                         </form>
                       </td>
                     </tr>

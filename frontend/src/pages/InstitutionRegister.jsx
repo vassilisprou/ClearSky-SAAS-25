@@ -358,9 +358,13 @@ export default function InstitutionForm() {
         <div className="box-header">
           <div className="text-primary">Message Area</div>
         </div>
-        <div className="p-4">
-          {message && <p>{message}</p>}
-          {courseMessage && <p>{courseMessage}</p>}
+        <div className="mt-4">
+          {message && (
+            <div className="text-green-600 font-semibold">{message}</div>
+          )}
+          {courseMessage && (
+            <div className="text-green-600 font-semibold">{courseMessage}</div>
+          )}
         </div>
       </div>
     </div>

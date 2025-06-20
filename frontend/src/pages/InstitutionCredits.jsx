@@ -162,8 +162,8 @@ function PurchaseActions({ purchase }) {
           {loading ? 'Processing...' : 'Complete Payment'}
         </button>
       )}
-      {success && <div style={{ color: 'green', marginTop: 8 }}>{success}</div>}
-      {error && <div style={{ color: 'red', marginTop: 8 }}>{error}</div>}
+      {success && <div className="text-green-600 font-semibold">{success}</div>}
+      {error && <div className="text-red-600 font-semibold">{error}</div>}
     </div>
   );
 }

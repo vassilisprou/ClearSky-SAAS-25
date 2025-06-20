@@ -52,10 +52,27 @@
 
 }
 
-.text-center {
 
+.mt-4 {
+  margin-top: 1rem;
 }
 
-.text-muted {
+.text-green-600 {
+  color: #16a34a; /* Tailwind green-600 */
+  font-family: 'Century Gothic';
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.03em;
+}
 
+.text-red-600 {
+  color: #dc2626; /* Tailwind red-600 */
+  font-family: 'Century Gothic';
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.03em;
+}
+
+.font-semibold {
+  font-weight: 600;
 }

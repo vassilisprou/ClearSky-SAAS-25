@@ -12,6 +12,7 @@ import re
 import json
 from models import db, GradeSheet, GradeEntry, GradeStatistics, Enrollment, Course
 import sys
+from datetime import datetime
 
 # Load environment variables from .env
 load_dotenv()
@@ -242,18 +243,20 @@ def create_final_grades(current_user):
     if sheet:
         GradeEntry.query.filter_by(sheet_id=sheet.id).delete()
         GradeStatistics.query.filter_by(sheet_id=sheet.id).delete()
+        # Ενημέρωσε το created_at με τώρα
+        sheet.created_at = datetime.utcnow()
+        db.session.commit()
     else:
-        sheet = GradeSheet(course_code=course_code, instructor_id=instructor_id, is_final=True,year=year, exam_type=exam_type)
+        sheet = GradeSheet(
+            course_code=course_code,
+            instructor_id=instructor_id,
+            is_final=True,
+            year=year,
+            exam_type=exam_type
+        )
         db.session.add(sheet)
         db.session.commit()
             
-    # DELETE all initial sheets for this course/instructor
-    initial_sheets = GradeSheet.query.filter_by(course_code=course_code, instructor_id=instructor_id, is_final=False,year=year, exam_type=exam_type).all()
-    for s in initial_sheets:
-        GradeEntry.query.filter_by(sheet_id=s.id).delete()
-        GradeStatistics.query.filter_by(sheet_id=s.id).delete()
-        db.session.delete(s)
-    db.session.commit()
 
     # Δημιούργησε GradeEntry για κάθε φοιτητή
     entries = []
@@ -433,21 +436,34 @@ def get_student_grades(current_user):
     print("student_code from user_service:", student_code, file=sys.stderr)
     if not student_code:
         return jsonify({"message": "Student code not found"}), 404
-    entries = GradeEntry.query.filter_by(student_code=student_code).all()
-    print("GradeEntry found:", entries, file=sys.stderr)
+
+    # Φέρε όλα τα entries του φοιτητή μαζί με τα sheets τους
+    entries = (
+        db.session.query(GradeEntry, GradeSheet)
+        .join(GradeSheet, GradeEntry.sheet_id == GradeSheet.id)
+        .filter(GradeEntry.student_code == student_code)
+        .all()
+    )
+
+    # Ομαδοποίησε ανά (course_code, year, exam_type)
+    grouped = {}
+    for entry, sheet in entries:
+        key = (sheet.course_code, sheet.year, sheet.exam_type)
+        # Αν δεν υπάρχει το key ή αν το νέο είναι final, κράτα το final
+        if key not in grouped or (sheet.is_final and not grouped[key][1].is_final):
+            grouped[key] = (entry, sheet)
+
     result = []
-    for e in entries:
-        sheet = GradeSheet.query.get(e.sheet_id)
-        if sheet is None:
-            continue
+    for entry, sheet in grouped.values():
         result.append({
-            "entry_id": e.id,  # <-- Πρόσθεσε αυτό!
+            "entry_id": entry.id,
             "course_code": sheet.course_code,
             "year": sheet.year,
             "exam_type": sheet.exam_type,
-            "grade_value": e.grade_value,
+            "grade_value": entry.grade_value,
             "grade_status": "closed" if sheet.is_final else "open",
-            "remarks": e.remarks
+            "is_final": sheet.is_final,
+            "remarks": entry.remarks
         })
     print("Result to return:", result, file=sys.stderr)
     return jsonify(result), 200

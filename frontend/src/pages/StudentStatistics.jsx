@@ -8,7 +8,8 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContaine
 export default function StudentStatistics() {
   const [courses, setCourses] = useState([]);
   const [selectedCourse, setSelectedCourse] = useState('');
-  const [selectedPeriod, setSelectedPeriod] = useState('');
+  const [year, setYear] = useState('');
+  const [examType, setExamType] = useState('');
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -26,17 +27,23 @@ export default function StudentStatistics() {
 
   const handleCourseChange = (e) => {
     setSelectedCourse(e.target.value);
-    setSelectedPeriod('');
+    setYear('');
+    setExamType('');
     setStats(null);
     setError('');
   };
 
-  const handlePeriodChange = (e) => {
-    setSelectedPeriod(e.target.value);
+  const handleYearChange = (e) => {
+    setYear(e.target.value);
     setStats(null);
     setError('');
   };
 
+  const handleExamTypeChange = (e) => {
+    setExamType(e.target.value);
+    setStats(null);
+    setError('');
+  };
   const handleShowStats = async () => {
     if (!selectedCourse) {
       setError('Please select a course.');
@@ -46,7 +53,7 @@ export default function StudentStatistics() {
     setStats(null);
     setError('');
     try {
-      const url = `http://localhost:8080/api/grading_service/grades/stats/${selectedCourse}`;
+      const url = `http://localhost:8080/api/grading_service/grades/stats/${selectedCourse}?year=${year}&exam_type=${encodeURIComponent(examType)}`;
       const res = await fetch(url, {
         headers: { 'Authorization': 'Bearer ' + token }
       });
@@ -63,9 +70,9 @@ export default function StudentStatistics() {
     }
   };
 
-  const periods = selectedCourse
-    ? (courses.find(c => c.code === selectedCourse)?.periods || ['Χειμερινό', 'Εαρινό'])
-    : [];
+ // const periods = selectedCourse
+  //  ? (courses.find(c => c.code === selectedCourse)?.periods || ['Χειμερινό', 'Εαρινό'])
+//    : [];
 
   return (
     <div className="min-h-screen bg-gray-100 px-4 py-8">
@@ -97,21 +104,46 @@ export default function StudentStatistics() {
               </select>
             </div>
             <div className="flex-1">
-              <label htmlFor="period" className="text-secondary">Period</label>
+            <label htmlFor="year" className="text-secondary">Year</label>
+            <div>
               <select
-                name="period"
-                id="period"
-                value={selectedPeriod}
-                onChange={handlePeriodChange}
-                className="box-form w-full"
-                disabled={!selectedCourse}
+                name="year"
+                id="year"
+                value={year}
+                onChange={handleYearChange}
+                required
+                className="box-form"
               >
-                <option value="">Select Period</option>
-                {periods.map((period, idx) => (
-                  <option key={idx} value={period}>{period}</option>
-                ))}
+                <option value="">Select Year</option>
+                {[...Array(6)].map((_, i) => {
+                  const year = new Date().getFullYear() - i;
+                  return (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  );
+                })}
               </select>
             </div>
+          </div>
+          <div className="flex-1">
+            <label htmlFor="exam_type" className="text-secondary">Exam Type</label>
+            <div>
+              <select
+                name="exam_type"
+                id="exam_type"
+                value={examType}
+                onChange={handleExamTypeChange}
+                required
+                className="box-form"
+              >
+                <option value="">Select Exam Type</option>
+                <option value="Κανονική">Κανονική</option>
+                <option value="Επαναληπτική">Επαναληπτική</option>
+                <option value="Επι Πτυχίω">Επι Πτυχίω</option>
+              </select>
+            </div>
+          </div>
           </div>
           <button type="submit" className="btn-primary text-button mt-4" disabled={loading}>
             {loading ? 'Loading...' : 'Show Statistics'}

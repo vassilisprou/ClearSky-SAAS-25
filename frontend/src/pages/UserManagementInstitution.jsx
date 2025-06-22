@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Header_Institution from '../components/Header_Institution';
 import '../components/boxStyles.css';
 import '../components/textStyles.css';
@@ -10,8 +10,18 @@ export default function UserManagementInstitution() {
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [selectedUserId, setSelectedUserId] = useState('');
+  const [users, setUsers] = useState([]);
   const token = localStorage.getItem('token');
   const userId = token ? jwtDecode(token).id : null;
+
+  useEffect(() => {
+    fetch('http://localhost:8080/api/user_service/users', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    })
+      .then(res => res.json())
+      .then(data => setUsers(data));
+  }, [token]);
 
   // Αλλαγή username ή password
   const handleUpdate = async (e) => {
@@ -19,7 +29,7 @@ export default function UserManagementInstitution() {
     setMessage('');
     setError('');
     try {
-      const response = await fetch(`http://localhost:8080/api/user_service/users/${userId}`, {
+      const response = await fetch(`http://localhost:8080/api/user_service/users/${selectedUserId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -49,7 +59,7 @@ export default function UserManagementInstitution() {
     setError('');
     if (!window.confirm('Are you sure you want to delete your account?')) return;
     try {
-      const response = await fetch(`http://localhost:8080/api/user_service/users/${userId}`, {
+      const response = await fetch(`http://localhost:8080/api/user_service/users/${selectedUserId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': 'Bearer ' + token,
@@ -78,6 +88,24 @@ export default function UserManagementInstitution() {
           <div className="text-primary">User Management</div>
         </div>
         <form className="space-y-4 mt-4" onSubmit={handleUpdate}>
+          <div>
+            <label className="text-secondary" htmlFor="user-select">Select User</label>
+            <div>
+              <select
+                id="user-select"
+                value={selectedUserId}
+                onChange={e => setSelectedUserId(e.target.value)}
+                className="box-form"
+              >
+                <option value="">-- Select User --</option>
+                {users.map(u => (
+                  <option key={u.id} value={u.id}>
+                    {u.username} ({u.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
           <div>
             <label className="text-secondary" htmlFor="username">New Username</label>
             <div>

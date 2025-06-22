@@ -71,10 +71,6 @@ export default function TeacherStatistics() {
     }
   };
 
-  // Βρες τις περιόδους για το επιλεγμένο μάθημα (αν υπάρχουν)
-//const periods = selectedCourse
-  //? (courses.find(c => c.code === selectedCourse)?.periods || ['Χειμερινό', 'Εαρινό'])
-  //: [];
 
   return (
     <div className="min-h-screen bg-gray-100 px-4 py-8">
@@ -153,8 +149,6 @@ export default function TeacherStatistics() {
         </form>
 
 
-        {error && <div className="text-red-600 mt-4">{error}</div>}
-
         {stats?.overall_stats && (
           <div className="mt-8">
             <div className="mb-2">
@@ -223,6 +217,11 @@ export default function TeacherStatistics() {
         <div className="box-header">
           <div className="text-primary">Message Area</div>
         </div>
+        {error && (
+          <div className="mt-4">
+            <div className="text-red-600">{error}</div>
+          </div>
+        )}
       </div>
     </div>
   );

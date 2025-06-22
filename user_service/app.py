@@ -159,7 +159,8 @@ def create_app():
     @app.route('/users/<id>', methods=['PUT'])
     @token_required
     def update_user(current_user, id):
-        if str(current_user.id) != str(id):
+        # Επιτρέπει στον rep να αλλάζει οποιονδήποτε, αλλιώς μόνο τον εαυτό του
+        if current_user.role != "INSTITUTION_REP" and str(current_user.id) != str(id):
             return jsonify({"message": "You can only update your own account"}), 403
         user = User.query.get(id)
         if not user:
@@ -177,7 +178,7 @@ def create_app():
     @app.route('/users/<id>', methods=['DELETE'])
     @token_required
     def delete_user(current_user, id):
-        if current_user.id != id:
+        if current_user.id != int(id):
             return jsonify({"message": "You can only delete your own account"}), 403
         user = User.query.get(id)
         if not user:
@@ -185,6 +186,18 @@ def create_app():
         db.session.delete(user)
         db.session.commit()
         return jsonify({"message": "User deleted"}), 200
+
+    @app.route('/users', methods=['GET'])
+    @token_required
+    @roles_required("INSTITUTION_REP")
+    def get_user_by_username(current_user):
+        username = request.args.get('username')
+        if not username:
+            return jsonify({"message": "Username required"}), 400
+        user = User.query.filter_by(username=username).first()
+        if not user:
+            return jsonify({"message": "User not found"}), 404
+        return jsonify(user.to_dict()), 200
 
     # Students and Instructors endpoints
     @app.route('/students', methods=['GET'])

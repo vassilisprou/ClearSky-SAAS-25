@@ -168,8 +168,6 @@ const handleYearChange = (e) => {
           </button>
         </form>
 
-        {error && <div className="text-red-600 mt-4">{error}</div>}
-
         {stats?.overall_stats && (
           <div className="mt-8">
             <div className="mb-2">
@@ -223,6 +221,18 @@ const handleYearChange = (e) => {
             )}
           </div>
         ))}
+      </div>
+
+      {/* Message Area */}
+      <div className="box-default max-w-4xl mx-auto mt-6">
+        <div className="box-header">
+          <div className="text-primary">Message Area</div>
+        </div>
+        {error && (
+          <div className="mt-4">
+            <div className="text-red-600">{error}</div>
+          </div>
+        )}
       </div>
     </div>
   );

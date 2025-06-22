@@ -88,20 +88,33 @@ export default function InstitutionUserManagement() {
     e.preventDefault();
     setMessage('');
     setError('');
-    if (!changePwdData.email || !changePwdData.password) {
-      setError('Email and new password required');
+    if (!changePwdData.username || !changePwdData.password) {
+      setError('Username and new password required');
       return;
     }
     try {
-      const response = await fetch('http://localhost:8080/api/user_service/institution/users/password', {
+      // 1. Βρες το id του χρήστη με βάση το username
+      const userRes = await fetch(`http://localhost:8080/api/user_service/users?username=${encodeURIComponent(changePwdData.username)}`, {
+        headers: {
+          'Authorization': 'Bearer ' + token,
+        },
+      });
+      const userData = await userRes.json();
+      if (!userRes.ok || !userData.id) {
+        setError('User not found');
+        return;
+      }
+      const userId = userData.id;
+
+      // 2. Κάνε PUT για αλλαγή password
+      const response = await fetch(`http://localhost:8080/api/user_service/users/${userId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ' + token,
         },
         body: JSON.stringify({
-          email: changePwdData.email,
-          new_password: changePwdData.password,
+          password: changePwdData.password,
         }),
       });
       const data = await response.json();
@@ -220,17 +233,17 @@ export default function InstitutionUserManagement() {
         </div>
         <form className="space-y-4 mt-4" onSubmit={handleChangePassword}>
           <div>
-            <label className="text-secondary" htmlFor="email">Email</label>
+            <label className="text-secondary" htmlFor="username">Username</label>
             <div>
               <input
-                type="email"
-                id="email"
-                name="email"
-                value={changePwdData.email}
+                type="text"
+                id="username"
+                name="username"
+                value={changePwdData.username}
                 onChange={handleChangePwdChange}
                 required
                 className="box-form"
-                placeholder="user@example.com"
+                placeholder="username"
               />
             </div>
           </div>
